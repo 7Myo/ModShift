@@ -1,0 +1,559 @@
+use super::*;
+use std::io::Write;
+use zip::{write::SimpleFileOptions, ZipWriter};
+
+struct Fixture {
+    temp: tempfile::TempDir,
+    data: PathBuf,
+    fivem: PathBuf,
+    legacy: PathBuf,
+    enhanced: PathBuf,
+    fivem_id: String,
+    legacy_id: String,
+    engine: Engine,
+}
+
+impl Fixture {
+    fn new() -> Result<Self> {
+        let temp = tempfile::tempdir()?;
+        let data = temp.path().join("store");
+        let fivem = temp.path().join("client/FiveM.app");
+        let legacy = temp.path().join("legacy");
+        let enhanced = temp.path().join("enhanced");
+        fs::create_dir_all(fivem.join("citizen"))?;
+        fs::write(fivem.join("CitizenFX.ini"), b"[Game]\n")?;
+        fs::create_dir_all(&legacy)?;
+        fs::create_dir_all(&enhanced)?;
+        fs::write(legacy.join("GTA5.exe"), b"synthetic executable marker")?;
+        fs::write(
+            enhanced.join("GTA5_Enhanced.exe"),
+            b"synthetic executable marker",
+        )?;
+
+        // Start with an isolated state even on a developer machine with real games.
+        fs::create_dir_all(&data)?;
+        fs::write(
+            data.join("state.json"),
+            serde_json::to_vec(&State {
+                initialized: true,
+                ..State::default()
+            })?,
+        )?;
+        let mut engine = Engine::open(&data)?;
+        engine.set_installation(None, &fivem)?;
+        engine.set_installation(None, &legacy)?;
+        engine.set_installation(None, &enhanced)?;
+        let fivem_id = engine.state.installations[0].id.clone();
+        let legacy_id = engine.state.installations[1].id.clone();
+        Ok(Self {
+            temp,
+            data,
+            fivem,
+            legacy,
+            enhanced,
+            fivem_id,
+            legacy_id,
+            engine,
+        })
+    }
+
+    fn import_rpf(
+        &mut self,
+        profile: &str,
+        filename: &str,
+        marker: &str,
+        replace: bool,
+    ) -> Result<ImportResult> {
+        let file = self.temp.path().join(filename);
+        write_fivem(&file, marker, filename, "weapons.ytd")?;
+        let preview = self.engine.preview_import(&[file])?;
+        assert_eq!(preview.candidates[0].rule.kind, "Textures FiveM");
+        self.engine
+            .commit_import(profile, &[deploy(0, &self.fivem_id, "")], replace)
+    }
+}
+
+fn deploy(id: usize, installation: &str, relative: &str) -> Selection {
+    Selection {
+        id,
+        action: ImportAction::Deploy {
+            installation: installation.into(),
+            relative: relative.into(),
+        },
+    }
+}
+
+fn rpf_fixture(marker: &str, stem: &str, target: &str) -> Vec<u8> {
+    let guid = if marker == "first" {
+        "d627eea4-0b3d-41c5-8535-f6cc81fa1234"
+    } else {
+        "1435bbea-7aa9-4666-b1a3-399a70dad23a"
+    };
+    let xml = format!(
+        r#"<package target="Five" id="{{{guid}}}"><metadata><name>{stem}</name><version><major>1</major><minor>0</minor></version><author><displayName>Fixture</displayName></author><description>{marker}</description></metadata><content><archive path="x64v.rpf"><add source="texture.ytd">models/{target}</add></archive></content></package>"#
+    );
+    let names = b"\0assembly.xml\0content\0texture.ytd\0";
+    let mut rpf = Vec::new();
+    let mut push = |v: u32| rpf.extend(v.to_le_bytes());
+    for property in [0x52504637, 4, names.len() as u32, 0x4e45504f] {
+        push(property);
+    }
+    for property in [
+        0,
+        0x7fffff00,
+        1,
+        2,
+        1,
+        256,
+        xml.len() as u32,
+        0,
+        14,
+        0x7fffff00,
+        3,
+        1,
+        22,
+        512,
+        7,
+        0,
+    ] {
+        push(property);
+    }
+    rpf.extend(names);
+    rpf.resize(512, 0);
+    rpf.extend(xml.bytes());
+    rpf.resize(1024, 0);
+    rpf.extend(b"fixture");
+    rpf
+}
+
+fn write_fivem(path: &Path, marker: &str, filename: &str, target: &str) -> Result<()> {
+    fs::write(path, rpf_fixture(marker, filename, target))?;
+    Ok(())
+}
+
+#[test]
+fn zip_detection_import_and_storage() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let profile = f.engine.create_profile("RP")?;
+    let zip = f.temp.path().join("nom-sans-indice.zip");
+    let mut archive = ZipWriter::new(File::create(&zip)?);
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    archive.start_file("wrapper/visual.rpf", options)?;
+    let pack = rpf_fixture("first", "visual", "visual.ytd");
+    archive.write_all(&pack)?;
+    archive.start_file("extras/look.ini", options)?;
+    archive.write_all(b"Techniques=Example@Fixture.fx\n[Fixture.fx]\nEffect=0\n")?;
+    archive.start_file("extras/settings.ini", options)?;
+    archive.write_all(b"[GENERAL]\nPresetPath=other.ini\n")?;
+    archive.finish()?;
+    let preview = f.engine.preview_import(std::slice::from_ref(&zip))?;
+    assert_eq!(
+        preview.candidates[0].rule.destination.as_deref(),
+        Some("mods/visual.rpf")
+    );
+    assert_eq!(preview.candidates[1].rule.kind, "Preset ReShade");
+    assert_eq!(preview.candidates[2].rule.kind, "À identifier");
+    let choices = [
+        deploy(0, &f.fivem_id, ""),
+        deploy(1, &f.legacy_id, "ModShift/ReShadePreset.ini"),
+        Selection {
+            id: 2,
+            action: ImportAction::Keep,
+        },
+    ];
+    assert_eq!(f.engine.commit_import(&profile, &choices, false)?.added, 3);
+    fs::remove_file(zip)?;
+    f.engine.activate(Some(&profile))?;
+    assert_eq!(fs::read(f.fivem.join("mods/visual.rpf"))?, pack);
+    assert!(f.legacy.join("ModShift/ReShadePreset.ini").is_file());
+    assert!(!f.legacy.join("settings.ini").exists());
+    Ok(())
+}
+
+#[test]
+fn detects_separate_installations_and_refuses_nested_aliases() -> Result<()> {
+    let mut f = Fixture::new()?;
+    assert_eq!(detect::validate(f.fivem.parent().unwrap())?.0, Game::FiveM);
+    assert_eq!(detect::validate(&f.legacy)?.0, Game::Legacy);
+    assert_eq!(detect::validate(&f.enhanced)?.0, Game::Enhanced);
+    assert!(f.engine.set_installation(None, &f.fivem).is_err());
+    let replacement = f.temp.path().join("legacy-new");
+    fs::create_dir(&replacement)?;
+    fs::write(replacement.join("GTA5.exe"), b"fake")?;
+    f.engine
+        .set_installation(Some(&f.legacy_id), &replacement)?;
+    assert_eq!(f.engine.installation(&f.legacy_id)?.game, Game::Legacy);
+    Ok(())
+}
+
+#[test]
+fn blocks_zip_traversal_links_duplicates_and_ratio() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let file = f.temp.path().join("case.zip");
+    for name in [
+        "../outside.rpf",
+        "prefix/../../outside.rpf",
+        "C:/outside.rpf",
+        "mods/CON.rpf",
+        "mods/a.rpf:ads",
+        "mods//x.rpf",
+    ] {
+        let mut zip = ZipWriter::new(File::create(&file)?);
+        zip.start_file(name, SimpleFileOptions::default())?;
+        zip.write_all(b"test")?;
+        zip.finish()?;
+        assert!(
+            f.engine
+                .preview_import(std::slice::from_ref(&file))
+                .is_err(),
+            "{name}"
+        );
+    }
+    let mut zip = ZipWriter::new(File::create(&file)?);
+    zip.add_symlink(
+        "mods/link.rpf",
+        "../../other.rpf",
+        SimpleFileOptions::default(),
+    )?;
+    zip.finish()?;
+    assert!(f
+        .engine
+        .preview_import(std::slice::from_ref(&file))
+        .is_err());
+    let mut zip = ZipWriter::new(File::create(&file)?);
+    for name in ["mods/file.rpf", "mods/FILE.RPF"] {
+        zip.start_file(name, SimpleFileOptions::default())?;
+        zip.write_all(b"fixture")?;
+    }
+    zip.finish()?;
+    assert!(f
+        .engine
+        .preview_import(std::slice::from_ref(&file))
+        .is_err());
+    let mut zip = ZipWriter::new(File::create(&file)?);
+    zip.start_file(
+        "large.txt",
+        SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated),
+    )?;
+    zip.write_all(&vec![b'a'; 3 * 1024 * 1024])?;
+    zip.finish()?;
+    assert!(f.engine.preview_import(&[file]).is_err());
+    Ok(())
+}
+
+#[test]
+fn server_resource_and_unknown_packs_stay_in_library() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let dir = f.temp.path().join("resource");
+    fs::create_dir(&dir)?;
+    fs::write(
+        dir.join("fxmanifest.lua"),
+        b"fx_version 'cerulean'\ngame 'gta5'\n",
+    )?;
+    fs::write(dir.join("asset.ytd"), b"synthetic texture")?;
+    fs::write(dir.join("BlueFX.ini"), b"[General]\nOption=1")?;
+    let preview = f.engine.preview_import(&[dir])?;
+    assert!(preview
+        .candidates
+        .iter()
+        .all(|c| c.rule.kind == "Ressource serveur"));
+    let profile = f.engine.create_profile("RP")?;
+    assert!(f
+        .engine
+        .commit_import(
+            &profile,
+            &[deploy(0, &f.fivem_id, "mods/random.lua")],
+            false
+        )
+        .is_err());
+    assert!(f.engine.activate(Some(&profile)).is_err());
+    Ok(())
+}
+
+#[test]
+fn conflicts_include_same_asset_from_distinct_rpfs() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let profile = f.engine.create_profile("RP")?;
+    assert_eq!(f.import_rpf(&profile, "a.rpf", "first", false)?.added, 1);
+    let result = f.import_rpf(&profile, "b.rpf", "second", false)?;
+    assert_eq!(result.added, 0);
+    assert_eq!(result.conflicts.len(), 1);
+    assert_eq!(
+        f.engine
+            .commit_import(&profile, &[deploy(0, &f.fivem_id, "")], true)?
+            .added,
+        1
+    );
+    assert_eq!(f.engine.state.profiles[0].entries[0].name, "b.rpf");
+    Ok(())
+}
+
+#[test]
+fn switches_rp_to_gunfight_to_vanilla_restoring_original() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let rp = f.engine.create_profile("RP")?;
+    let gunfight = f.engine.create_profile("Gunfight")?;
+    f.import_rpf(&rp, "visual.rpf", "first", false)?;
+    f.import_rpf(&gunfight, "visual.rpf", "second", false)?;
+
+    let destination = "x64/audio/sfx/RESIDENT.rpf";
+    let original = f.legacy.join(destination);
+    fs::create_dir_all(original.parent().unwrap())?;
+    fs::write(&original, b"launcher original")?;
+    let gta_rpf = f.temp.path().join("RESIDENT.rpf");
+    let mut generic = rpf_fixture("first", "audio", "visual.ytd");
+    generic[512] = b'!';
+    fs::write(&gta_rpf, &generic)?;
+    let preview = f.engine.preview_import(&[gta_rpf])?;
+    assert_eq!(preview.candidates[0].rule.kind, "Archive RPF");
+    assert_eq!(
+        f.engine
+            .commit_import(&rp, &[deploy(0, &f.legacy_id, destination)], false)?
+            .added,
+        1
+    );
+    f.engine.activate(Some(&rp))?;
+    assert_eq!(f.engine.snapshot().active.as_deref(), Some(rp.as_str()));
+    assert_eq!(fs::read(&original)?, generic);
+
+    let installed = f.fivem.join("mods/visual.rpf");
+    assert_eq!(
+        fs::read(&installed)?,
+        rpf_fixture("first", "visual.rpf", "weapons.ytd")
+    );
+    f.engine.activate(Some(&gunfight))?;
+    assert_eq!(
+        f.engine.snapshot().active.as_deref(),
+        Some(gunfight.as_str())
+    );
+    assert_eq!(fs::read(&original)?, b"launcher original");
+    assert_eq!(
+        fs::read(&installed)?,
+        rpf_fixture("second", "visual.rpf", "weapons.ytd")
+    );
+
+    f.engine.activate(None)?;
+    assert!(!installed.exists());
+    assert!(f.engine.snapshot().active.is_none());
+    assert_eq!(fs::read(&original)?, b"launcher original");
+    Ok(())
+}
+
+#[test]
+fn stops_on_external_change_and_missing_backup() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let profile = f.engine.create_profile("RP")?;
+    f.import_rpf(&profile, "visual.rpf", "first", false)?;
+    let installed = f.fivem.join("mods/visual.rpf");
+    fs::create_dir_all(installed.parent().unwrap())?;
+    fs::write(&installed, b"unmanaged")?;
+    assert!(f.engine.activate(Some(&profile)).is_err());
+    assert_eq!(fs::read(&installed)?, b"unmanaged");
+    fs::remove_file(&installed)?;
+    f.engine.activate(Some(&profile))?;
+    fs::write(&installed, b"changed externally")?;
+    assert!(f.engine.activate(None).is_err());
+    assert_eq!(fs::read(&installed)?, b"changed externally");
+    fs::write(
+        &installed,
+        rpf_fixture("first", "visual.rpf", "weapons.ytd"),
+    )?;
+    let managed = f.engine.state.managed.values().next().unwrap();
+    fs::remove_file(f.engine.blob(&managed.current)?)?;
+    assert!(f.engine.activate(None).is_err());
+    assert!(installed.exists());
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn locked_file_rolls_back_an_earlier_write() -> Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut f = Fixture::new()?;
+    let path_a = f.fivem.join("a.rpf");
+    let path_b = f.fivem.join("b.rpf");
+    fs::write(&path_b, b"original")?;
+    let replacement = f.temp.path().join("replacement");
+    fs::write(&replacement, b"replacement")?;
+    let before = f.engine.store_file(&path_b)?;
+    let after = f.engine.store_file(&replacement)?;
+    let locked = OpenOptions::new().read(true).share_mode(1).open(&path_b)?;
+    let destination = |name: &str| Destination {
+        installation: f.fivem_id.clone(),
+        relative: name.into(),
+    };
+    let steps = vec![
+        transaction::Step {
+            destination: destination("a.rpf"),
+            before: None,
+            after: Some(after.clone()),
+        },
+        transaction::Step {
+            destination: destination("b.rpf"),
+            before: Some(before),
+            after: Some(after),
+        },
+    ];
+    let next = f.engine.state.clone();
+    assert!(f.engine.execute(steps, next).is_err());
+    assert!(!f.engine.snapshot().pending);
+    assert!(!path_a.exists());
+    assert_eq!(fs::read(&path_b)?, b"original");
+    drop(locked);
+    Ok(())
+}
+
+#[test]
+fn killed_worker() -> Result<()> {
+    let Some(sandbox) = std::env::var_os("MODSHIFT_INTERRUPTION_FIXTURE") else {
+        return Ok(());
+    };
+    let data = PathBuf::from(sandbox);
+    let mut engine = Engine::open(&data)?;
+    transaction::interrupt_fixture(&mut engine)
+}
+
+#[test]
+fn recovers_after_real_process_exit_during_copy() -> Result<()> {
+    let f = Fixture::new()?;
+    let marker = f.temp.path().join("replacement");
+    fs::write(marker, b"replacement")?;
+    let root = f.fivem.clone();
+    let data = f.data.clone();
+    drop(f.engine);
+    let status = std::process::Command::new(std::env::current_exe()?)
+        .args(["--exact", "tests::killed_worker"])
+        .env("MODSHIFT_INTERRUPTION_FIXTURE", &data)
+        .status()?;
+    assert_eq!(status.code(), Some(77));
+    assert!(root.join("a.rpf").is_file());
+    assert!(root.join(".modshift-fixture-1.tmp").is_file());
+    let mut reopened = Engine::open(&data)?;
+    assert!(reopened.snapshot().pending);
+    assert!(reopened.snapshot().active.is_none());
+    reopened.recover()?;
+    assert!(!reopened.snapshot().pending);
+    assert!(!root.join("a.rpf").exists());
+    assert!(!root.join(".modshift-fixture-1.tmp").exists());
+    Ok(())
+}
+
+#[test]
+fn clean_all_preserves_data_and_restores_quarantine() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let p = f.engine.create_profile("RP")?;
+    f.import_rpf(&p, "active.rpf", "first", false)?;
+    f.engine.activate(Some(&p))?;
+    fs::write(f.fivem.join("mods/manual.rpf"), b"manual")?;
+    fs::write(f.fivem.join("mods/other.ini"), b"settings")?;
+    fs::write(f.fivem.join("mods/shortcut.lnk"), b"shortcut")?;
+    fs::create_dir_all(f.fivem.join("saves"))?;
+    fs::write(f.fivem.join("saves/save.sav"), b"save")?;
+    let preview = f.engine.preview_clean(&f.fivem_id, None)?;
+    assert_eq!(preview.managed_changes, 1);
+    let selected: Vec<_> = preview
+        .findings
+        .iter()
+        .filter(|x| x.selectable)
+        .map(|x| x.id.clone())
+        .collect();
+    assert_eq!(selected.len(), 1);
+    f.engine.commit_clean(&preview.token, &selected)?;
+    assert!(!f.fivem.join("mods/active.rpf").exists());
+    assert!(!f.fivem.join("mods/manual.rpf").exists());
+    assert_eq!(fs::read(f.fivem.join("mods/other.ini"))?, b"settings");
+    assert_eq!(fs::read(f.fivem.join("mods/shortcut.lnk"))?, b"shortcut");
+    assert_eq!(fs::read(f.fivem.join("saves/save.sav"))?, b"save");
+    assert_eq!(f.engine.state.profiles[0].entries.len(), 1);
+    let quarantined = f.engine.state.quarantine[0].id.clone();
+    f.engine.restore_quarantine(&quarantined)?;
+    assert_eq!(fs::read(f.fivem.join("mods/manual.rpf"))?, b"manual");
+    Ok(())
+}
+
+#[test]
+fn clean_reference_matches_edition_and_executable_and_restores_original() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let reference = f.temp.path().join("clean-reference");
+    fs::create_dir(&reference)?;
+    fs::write(reference.join("GTA5.exe"), b"old version")?;
+    assert!(f
+        .engine
+        .preview_clean(&f.legacy_id, Some(&reference))
+        .is_err());
+    fs::copy(f.legacy.join("GTA5.exe"), reference.join("GTA5.exe"))?;
+    fs::write(reference.join("common.rpf"), b"clean")?;
+    fs::write(f.legacy.join("common.rpf"), b"manual")?;
+    fs::write(reference.join("settings.xml"), b"old settings")?;
+    fs::write(f.legacy.join("settings.xml"), b"current settings")?;
+    let preview = f.engine.preview_clean(&f.legacy_id, Some(&reference))?;
+    assert!(preview.verified_reference);
+    let selected: Vec<_> = preview
+        .findings
+        .iter()
+        .filter(|item| item.selectable)
+        .map(|item| item.id.clone())
+        .collect();
+    assert_eq!(selected.len(), 1);
+    f.engine.commit_clean(&preview.token, &selected)?;
+    assert_eq!(fs::read(f.legacy.join("common.rpf"))?, b"clean");
+    assert_eq!(
+        fs::read(f.legacy.join("settings.xml"))?,
+        b"current settings"
+    );
+    let quarantined = f.engine.state.quarantine[0].id.clone();
+    f.engine.restore_quarantine(&quarantined)?;
+    assert_eq!(fs::read(f.legacy.join("common.rpf"))?, b"manual");
+    assert!(f.engine.state.quarantine.is_empty());
+    Ok(())
+}
+
+#[test]
+fn layer_png_requires_format_and_explicit_destination() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let profile = f.engine.create_profile("Layer")?;
+    let layer = f.temp.path().join("custom.png");
+    let fake = f.temp.path().join("Layer.png");
+    fs::write(&fake, b"not an image")?;
+    let mut image = Vec::new();
+    let fixture = "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082";
+    for pair in fixture.as_bytes().as_chunks::<2>().0 {
+        image.push(u8::from_str_radix(std::str::from_utf8(pair)?, 16)?);
+    }
+    fs::write(&layer, &image)?;
+    let preview = f.engine.preview_import(&[layer, fake])?;
+    assert_eq!(preview.candidates[0].rule.kind, "Image PNG");
+    assert_eq!(preview.candidates[1].rule.kind, "À identifier");
+    assert!(preview.candidates[0].rule.destination.is_none());
+    assert!(f
+        .engine
+        .commit_import(
+            &profile,
+            &[deploy(0, &f.legacy_id, "textures/other.png")],
+            false
+        )
+        .is_err());
+    let relative = "ModShift/Textures/Layer.png";
+    f.engine
+        .commit_import(&profile, &[deploy(0, &f.legacy_id, relative)], false)?;
+    f.engine.activate(Some(&profile))?;
+    assert_eq!(fs::read(f.legacy.join(relative))?, image);
+    f.engine.activate(None)?;
+    assert!(!f.legacy.join(relative).exists());
+    Ok(())
+}
+
+#[test]
+fn enhanced_link_blocks_fivem_deployment() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let profile = f.engine.create_profile("RP")?;
+    f.import_rpf(&profile, "visual.rpf", "first", false)?;
+    fs::write(
+        f.fivem.join("CitizenFX.ini"),
+        format!("[Game]\nIVPath={}\n", f.enhanced.display()),
+    )?;
+    let error = f.engine.activate(Some(&profile)).unwrap_err();
+    assert!(error.to_string().contains("Enhanced"));
+    assert!(!f.fivem.join("mods/visual.rpf").exists());
+    Ok(())
+}

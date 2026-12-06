@@ -1,0 +1,31 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: rustup toolchain install stable --profile minimal
+      - run: npm ci
+      - run: cargo test -p modshift-engine --locked
+      - run: npm run build -- --ci
+      - uses: actions/attest@v4
+        with:
+          subject-path: target/release/bundle/nsis/*-setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ModShift-Windows-x64
+          path: target/release/bundle/nsis/*-setup.exe

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ModShift</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Navigation">
+      <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17 8 6h4L6 17zm7 0 6-11h4l-6 11zm7 0 6-11h2l-6 11z" fill="currentColor"/></svg>ModShift</div>
+      <div class="side-section">
+        <h2>Profils</h2>
+        <button id="new-profile" class="icon" aria-label="Créer un profil" title="Créer un profil"><svg aria-hidden="true"><use href="icons.svg#plus"/></svg></button>
+      </div>
+      <nav id="profiles" aria-label="Profils"></nav>
+      <nav id="tools" class="tools" aria-label="Outils">
+        <button data-view="installations"><svg aria-hidden="true"><use href="icons.svg#drive"/></svg>Installations</button>
+        <button data-view="clean"><svg aria-hidden="true"><use href="icons.svg#box"/></svg>Nettoyage</button>
+        <button data-view="reshade"><svg aria-hidden="true"><use href="icons.svg#sun"/></svg>ReShade</button>
+      </nav>
+      <button class="author" data-action="github"><img src="author.png" alt="Photo de profil de 7Myo"><strong>7Myo</strong><span>github.com/7Myo</span></button>
+    </aside>
+    <div class="workspace">
+      <header class="toolbar">
+        <span id="location">Profils</span>
+        <span id="active" class="active-state">Chargement…</span>
+      </header>
+      <div id="recovery" hidden></div>
+      <div id="notice" role="status" aria-live="polite" hidden></div>
+      <main id="content" tabindex="-1" aria-busy="true"></main>
+    </div>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div id="modal"></div>
+  </dialog>
+</body>
+</html>
