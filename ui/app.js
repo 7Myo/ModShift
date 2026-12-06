@@ -83,7 +83,7 @@ function render() {
   $('#location').textContent = current ? 'Profils' : ({
     welcome: 'Profils', vanilla: 'Profils', installations: 'Outils', clean: 'Outils', reshade: 'Outils'
   })[view] ?? 'Profils';
-  const entries = [{id:'vanilla', name:'Vanilla'}, ...state.profiles];
+  const entries = [{id:'vanilla', name:'Vanilla · sans mods'}, ...state.profiles];
   $('#profiles').innerHTML = entries.map(p => '<button data-view="' + escape(p.id) + '"' +
     (view === p.id ? ' aria-current="page"' : '') + '>' + icon(p.id === 'vanilla' ? 'layers' : 'folder') +
     '<span>' + escape(p.name) + '</span></button>').join('');
@@ -115,9 +115,9 @@ function render() {
 }
 
 function renderWelcome() {
-  content.innerHTML = heading('Profils') +
+  content.innerHTML = heading('Bienvenue dans ModShift') +
     '<div class="empty">' + icon('layers') + '<h2>Créez votre premier profil</h2>' +
-    '<p>Ajoutez vos fichiers, puis activez le profil avant de lancer le jeu.</p>' +
+    '<p>Créez un profil, déposez vos packs et activez-le avant de jouer.</p>' +
     '<div class="actions">' + actionButton('new', 'Créer un profil', 'plus', 'primary') + '</div></div>' +
     (state.installations.length ? '' : '<div class="line-note">Aucune installation détectée. ' +
       actionButton('add-install', 'Choisir un dossier', 'folder') + '</div>');
@@ -126,14 +126,15 @@ function renderWelcome() {
 function renderProfile(p) {
   const applied = state.active === p.id;
   const deployable = p.entries.filter(e => e.destination).length;
-  content.innerHTML = heading(p.name, deployable + ' fichier' + (deployable === 1 ? '' : 's') + ' à appliquer',
-    '<button class="primary" data-action="activate"' + (!deployable || applied ? ' disabled' : '') + '>' +
+  content.innerHTML = heading(p.name, deployable + ' fichier' + (deployable === 1 ? '' : 's') + ' prêt(s) à appliquer. Fermez le jeu avant de changer de profil.',
+    '<button class="primary" data-action="activate"' + (!deployable || applied || !state.installations.length ? ' disabled' : '') + '>' +
     icon('play') + (applied ? 'Profil actif' : 'Activer le profil') + '</button>') +
     (!applied
       ? '<section id="drop" class="drop" aria-labelledby="drop-title">' + icon('upload') +
-        '<h2 id="drop-title">Déposez vos fichiers ici</h2><p>Fichiers, dossiers et archives ZIP</p><div class="actions">' +
-        actionButton('files', 'Choisir des fichiers') + actionButton('folders', 'Choisir un dossier', 'folder') + '</div></section>'
+        '<h2 id="drop-title">Glissez vos packs ici</h2><p>Fichiers, dossiers ou ZIP. ModShift prépare leur emplacement.</p><div class="actions">' +
+        actionButton('files', 'Ajouter des fichiers', 'plus') + actionButton('folders', 'Choisir un dossier', 'folder') + '</div></section>'
       : '<p class="line-note">Pour modifier ce profil, activez Vanilla ou un autre profil.</p>') +
+    (!state.installations.length ? '<div class="line-note">Choisissez votre dossier de jeu pour appliquer vos packs. ' + actionButton('add-install', 'Choisir mon jeu', 'folder') + '</div>' : '') +
     '<div class="section-title"><h2>Contenu du profil</h2><span>' + p.entries.length + '</span></div>' +
     (p.entries.length ? '<div class="list">' + p.entries.map(e => {
       const i = e.destination ? install(e.destination.installation) : null;
@@ -146,7 +147,7 @@ function renderProfile(p) {
 
 function renderVanilla() {
   content.innerHTML = heading('Vanilla', 'Restaure les originaux sauvegardés et retire les fichiers ajoutés par ModShift.',
-    actionButton('vanilla', 'Restaurer Vanilla', 'layers', 'primary')) +
+    actionButton('vanilla', 'Revenir sans mods', 'layers', 'primary')) +
     '<p>Pour examiner aussi les modifications faites à la main, ouvrez Nettoyage.</p>';
 }
 
@@ -237,7 +238,8 @@ function renderImport() {
       rule.kind === archives ? state.installations.filter(i => i.game !== 'five_m') : [];
     const size = c.bytes >= 1048576 ? (c.bytes / 1048576).toFixed(1) + ' Mio' : c.bytes + ' o';
     const defaultInstall = automatic.length === 1 ? automatic[0].id : '';
-    return '<div class="import-item" data-file="' + c.id + '"><strong>' + escape(c.name) + '</strong>' +
+    const automaticReady = Boolean(defaultInstall);
+    return '<details class="import-item" data-file="' + c.id + '"' + (automaticReady ? '' : ' open') + '><summary><strong>' + escape(c.name) + '</strong><span>' + (automaticReady ? escape(games[rule.game]) + ' · emplacement trouvé' : 'Choix nécessaire') + '</span></summary>' +
       '<p>' + escape(c.source + ' · ' + rule.kind + ' · ' + size) + '</p><p>' + escape(rule.message) + '</p>' +
       (rule.game && !automatic.length ? '<p>Ajoutez une installation ' + escape(games[rule.game]) + ' pour le déployer.</p>' : '') +
       '<div class="fields"><select aria-label="' + escape('Destination de ' + c.name) + '" class="file-mode">' +
@@ -249,11 +251,11 @@ function renderImport() {
         '<input type="text" placeholder="x64/audio/sfx/RESIDENT.rpf"></label>' : '') +
       (rule.kind === presets ? '<p class="preset-path" hidden>Destination · ModShift/ReShadePreset.ini</p>' : '') +
       (rule.kind === layer ? '<p class="preset-path" hidden>Destination · ModShift/Textures/Layer.png</p>' : '') +
-      (rule.destination ? '<p class="rule-path">Destination · ' + escape(rule.destination) + '</p>' : '') + '</div>';
+      (rule.destination ? '<p class="rule-path">Destination · ' + escape(rule.destination) + '</p>' : '') + '</details>';
   }).join('');
   showModal('Aperçu de l’import', '<p>' + importDraft.preview.candidates.length +
     ' fichiers. Confirmez les destinations avant l’import.</p>' + rows,
-    cancel() + actionButton('commit-import', 'Importer dans le profil', 'plus', 'primary'));
+    cancel() + actionButton('commit-import', 'Ajouter au profil', 'plus', 'primary'));
   for (const row of modal.querySelectorAll('.import-item')) {
     const c = importDraft.preview.candidates[Number(row.dataset.file)];
     const game = $('.file-game', row);
