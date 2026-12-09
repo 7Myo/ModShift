@@ -135,8 +135,9 @@ impl Engine {
             if before.is_some() {
                 conflicts.push(relative.clone());
             }
-            if before.is_some() {
-                self.store_file(&path)?;
+            if let Some(expected) = &before {
+                ensure!(&self.store_file(&path)? == expected,
+                    "Le fichier a changé pendant sa sauvegarde : {}. Déposez à nouveau vos fichiers.", path.display());
             }
             steps.push(Step {
                 destination: Destination {
