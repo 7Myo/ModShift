@@ -742,3 +742,24 @@ fn missing_undo_backup_is_rejected_before_any_target_write() -> Result<()> {
         .is_err());
     Ok(())
 }
+
+#[test]
+fn rejects_zip_metadata_limits_before_extraction() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let archive = f.temp.path().join("excess.zip");
+    let mut end = vec![0; 22];
+    end[..4].copy_from_slice(b"PK\x05\x06");
+    end[8..10].copy_from_slice(&6001_u16.to_le_bytes());
+    end[10..12].copy_from_slice(&6001_u16.to_le_bytes());
+    fs::write(&archive, &end)?;
+    assert!(f
+        .engine
+        .preview_import(std::slice::from_ref(&archive))
+        .is_err());
+    end[8..12].fill(0);
+    end[12..16].copy_from_slice(&(32_u32 * 1024 * 1024).to_le_bytes());
+    fs::write(&archive, &end)?;
+    assert!(f.engine.preview_import(&[archive]).is_err());
+    assert!(f.engine.draft.is_none());
+    Ok(())
+}

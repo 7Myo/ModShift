@@ -28,3 +28,9 @@
 - Vérification préalable des sauvegardes et protection des chemins d’annulation.
 - Suppression des commentaires du code source.
 - 21 tests moteur et contrôle de compilation Windows réussis.
+
+## 0.9.2 — Audit de sécurité
+- Neuf avis RustSec corrigés par les mises à jour de serde_json et zip ; versions serde retirées remplacées.
+- ZIP prévalidés avant allocation, politique CSP renforcée et actions GitHub verrouillées sur SHA.
+- Distribution restreinte aux builds de confiance avec vérification d’attestation.
+- 22 tests moteur réussis ; zéro vulnérabilité connue détectée par npm audit et cargo audit. Quatre avertissements de maintenance transitifs restent documentés.

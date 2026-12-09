@@ -7,7 +7,7 @@ use serde::Serialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File},
-    io::{self, Read, Write},
+    io::{self, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
 };
 use tempfile::TempDir;
@@ -135,7 +135,8 @@ impl DraftBuilder<'_> {
         Ok(())
     }
 
-    fn add_zip(&mut self, name: &str, file: File) -> Result<()> {
+    fn add_zip(&mut self, name: &str, mut file: File) -> Result<()> {
+        preflight_zip(&mut file)?;
         let mut zip = ZipArchive::new(file).context("ZIP illisible.")?;
         ensure!(zip.len() <= MAX_FILES, "Trop d’entrées dans le ZIP.");
         let mut seen = BTreeMap::new();
@@ -144,10 +145,11 @@ impl DraftBuilder<'_> {
                 .by_index(index)
                 .context("Entrée ZIP chiffrée ou format de compression non pris en charge.")?;
             let dir = entry.is_dir();
+            let entry_name = entry.name()?;
             let raw = if dir {
-                entry.name().trim_end_matches(['/', '\\'])
+                entry_name.trim_end_matches(['/', '\\'])
             } else {
-                entry.name()
+                entry_name.as_ref()
             };
             let clean = paths::relative(raw)?;
             ensure!(
@@ -249,4 +251,63 @@ pub(crate) fn unique_ids(ids: impl Iterator<Item = usize>) -> Result<BTreeSet<us
         );
     }
     Ok(seen)
+}
+
+fn preflight_zip(file: &mut File) -> Result<()> {
+    let length = file.metadata()?.len();
+    ensure!((22..=MAX_BYTES).contains(&length), "Taille ZIP invalide.");
+    let tail_len = length.min(65_557) as usize;
+    file.seek(SeekFrom::End(-(tail_len as i64)))?;
+    let mut tail = vec![0; tail_len];
+    file.read_exact(&mut tail)?;
+    let end = (0..=tail_len - 22)
+        .rev()
+        .find(|&i| {
+            tail[i..i + 4] == [0x50, 0x4b, 0x05, 0x06]
+                && i + 22 + u16::from_le_bytes([tail[i + 20], tail[i + 21]]) as usize == tail_len
+        })
+        .context("Fin du ZIP invalide.")?;
+    let u16_at = |i| u16::from_le_bytes([tail[end + i], tail[end + i + 1]]);
+    let u32_at = |i| u32::from_le_bytes(tail[end + i..end + i + 4].try_into().unwrap());
+    let count = u16_at(10) as usize;
+    ensure!(
+        u16_at(4) == 0 && u16_at(6) == 0 && u16_at(8) as usize == count && count <= MAX_FILES,
+        "ZIP multi-volume, ZIP64 ou nombre d’entrées non pris en charge."
+    );
+    let central_size = u32_at(12) as u64;
+    let central_start = u32_at(16) as u64;
+    let end_position = length - tail_len as u64 + end as u64;
+    ensure!(
+        central_size <= 16 * 1024 * 1024 && central_start + central_size <= end_position,
+        "Métadonnées ZIP trop volumineuses ou invalides."
+    );
+    file.seek(SeekFrom::Start(central_start))?;
+    let central_end = central_start + central_size;
+    for _ in 0..count {
+        ensure!(
+            file.stream_position()? + 46 <= central_end,
+            "Table ZIP tronquée."
+        );
+        let mut header = [0; 46];
+        file.read_exact(&mut header)?;
+        ensure!(
+            header[..4] == [0x50, 0x4b, 0x01, 0x02],
+            "Table ZIP invalide."
+        );
+        let extra: u64 = [28, 30, 32]
+            .into_iter()
+            .map(|i| u16::from_le_bytes([header[i], header[i + 1]]) as u64)
+            .sum();
+        ensure!(
+            file.stream_position()? + extra <= central_end,
+            "Métadonnées ZIP hors limites."
+        );
+        file.seek(SeekFrom::Current(extra as i64))?;
+    }
+    ensure!(
+        file.stream_position()? == central_end,
+        "Taille de la table ZIP incohérente."
+    );
+    file.seek(SeekFrom::Start(0))?;
+    Ok(())
 }

@@ -1,6 +1,6 @@
 [package]
 name = "modshift"
-version = "0.9.1"
+version = "0.9.2"
 edition = "2021"
 license = "MIT"
 
@@ -13,5 +13,5 @@ tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 modshift-engine = { path = "../engine" }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 anyhow = "1"
