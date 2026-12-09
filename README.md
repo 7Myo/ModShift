@@ -7,6 +7,28 @@ ModShift est un utilitaire **desktop Tauri 2 + Rust**, sans serveur, compte ni s
 ![Installation — thème clair](docs/screenshots/installation.png)
 ![Profils — thème sombre](docs/screenshots/profils.png)
 
+## Télécharger et installer
+
+**[Télécharger ModShift 0.9.0 pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v0.9.0/ModShift_0.9.0_x64-setup.exe)**
+
+Retrouvez les notes de version, l’installateur et son empreinte SHA-256 dans la [release v0.9.0](https://github.com/7Myo/ModShift/releases/tag/v0.9.0).
+
+1. Téléchargez `ModShift_0.9.0_x64-setup.exe` et lancez-le.
+2. Suivez l’assistant d’installation, puis ouvrez ModShift depuis le menu Démarrer.
+3. Créez votre premier profil en choisissant son dossier de destination.
+
+L’installateur NSIS cible Windows x64 et s’installe pour l’utilisateur courant. Le runtime Microsoft Edge WebView2 est nécessaire ; l’assistant Tauri prévoit son installation lorsqu’il manque. Aucune installation de Node.js ou Rust n’est nécessaire pour utiliser l’application.
+
+L’exécutable n’est pas signé Authenticode. La compilation et l’attestation GitHub Actions ont réussi ; les essais interactifs Windows et l’installation/désinstallation sur une machine réelle restent à effectuer, comme indiqué dans [VALIDATION.md](VALIDATION.md).
+
+Pour vérifier le téléchargement dans PowerShell :
+
+```powershell
+Get-FileHash .\ModShift_0.9.0_x64-setup.exe -Algorithm SHA256
+```
+
+Comparez le résultat avec le fichier `SHA256SUMS.txt` joint à la release.
+
 ## Utilisation
 
 1. Au premier lancement, nommez un profil et choisissez son dossier de destination. Déposer un dossier dans « Mes profils » crée aussi un profil directement.
@@ -47,9 +69,9 @@ Les contrôles de fenêtre sont ceux du système, avec redimensionnement (540 ×
 
 ## Vérification et distribution
 
-- Les tests Rust couvrent les écritures réelles, les conflits, l’annulation, la persistance, la migration et la récupération après arrêt d’un processus, ainsi que les protections ZIP et chemins existantes.
-- Les tests Playwright couvrent la présentation avec un adaptateur IPC de test : premier lancement, sélection, partage de l’espace pendant l’animation, dépôt simulé, annulation et captures claires/sombres. Cet adaptateur n’est pas livré avec l’application.
-- Le workflow Windows compile l’application et produit l’installateur NSIS dans `target/release/bundle/nsis/`, publié comme artefact GitHub Actions. Il s’exécute également sur les pull requests.
+- **19 tests Rust réussis, localement et sur Windows.** Ils couvrent les écritures réelles, les conflits, l’annulation, la persistance, la migration et la récupération après arrêt d’un processus, ainsi que les protections ZIP et chemins existantes.
+- **7 tests Playwright réussis, localement et dans GitHub Actions.** Ils couvrent la présentation avec un adaptateur IPC de test : premier lancement, sélection, partage de l’espace pendant l’animation, dépôt simulé, annulation et captures claires/sombres. Cet adaptateur n’est pas livré avec l’application.
+- La [compilation Windows de la version 0.9.0](https://github.com/7Myo/ModShift/actions/runs/48297934470) a réussi, avec génération NSIS et attestation. Le workflow Windows compile l’application et produit l’installateur NSIS dans `target/release/bundle/nsis/`, publié comme artefact GitHub Actions. Il s’exécute également sur les pull requests.
 - Dans le cloud Linux de cette refonte, les sélecteurs Windows, le dépôt depuis l’Explorateur, Mica, les contrôles de fenêtre, l’installation/désinstallation NSIS et les performances réelles sous Windows doivent encore être vérifiés sur une machine Windows. Les captures Chromium ne constituent pas une validation du WebView Windows.
 
 Consultez [CHANGELOG.md](CHANGELOG.md) pour les étapes versionnées et [VALIDATION.md](VALIDATION.md) pour les résultats de cette livraison.
