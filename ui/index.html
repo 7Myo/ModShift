@@ -1,40 +1,7 @@
 <!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ModShift</title>
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.js"></script>
-</head>
-<body>
-  <div class="shell">
-    <aside class="sidebar" aria-label="Navigation">
-      <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17 8 6h4L6 17zm7 0 6-11h4l-6 11zm7 0 6-11h2l-6 11z" fill="currentColor"/></svg>ModShift</div>
-      <div class="side-section">
-        <h2>Profils</h2>
-        <button id="new-profile" class="icon" aria-label="Créer un profil" title="Créer un profil"><svg aria-hidden="true"><use href="icons.svg#plus"/></svg></button>
-      </div>
-      <nav id="profiles" aria-label="Profils"></nav>
-      <details class="tools"><summary>Réglages et outils</summary><nav id="tools" aria-label="Outils">
-        <button data-view="installations"><svg aria-hidden="true"><use href="icons.svg#drive"/></svg>Installations</button>
-        <button data-view="clean"><svg aria-hidden="true"><use href="icons.svg#box"/></svg>Nettoyage</button>
-        <button data-view="reshade"><svg aria-hidden="true"><use href="icons.svg#sun"/></svg>ReShade</button>
-      </nav></details>
-      <button class="author" data-action="github"><img src="author.png" alt="Photo de profil de 7Myo"><strong>7Myo</strong><span>github.com/7Myo</span></button>
-    </aside>
-    <div class="workspace">
-      <header class="toolbar">
-        <span id="location">Profils</span>
-        <span id="active" class="active-state">Chargement…</span>
-      </header>
-      <div id="recovery" hidden></div>
-      <div id="notice" role="status" aria-live="polite" hidden></div>
-      <main id="content" tabindex="-1" aria-busy="true"></main>
-    </div>
-  </div>
-  <dialog id="dialog" aria-labelledby="dialog-title">
-    <div id="modal"></div>
-  </dialog>
-</body>
-</html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ModShift</title><link rel="stylesheet" href="style.css"></head>
+<body><header><span>MODSHIFT</span><span class="version">0.9.0</span></header>
+<main id="app">
+<section id="profiles-panel" class="glass"><button id="profile-toggle" class="capsule" aria-expanded="false"><span class="folder symbol"></span><span id="active-name">Mes profils</span><span class="chevron"></span></button><div class="profile-content"><div class="section-heading"><h1>Mes profils</h1><span id="profile-count"></span></div><div id="profile-list"></div><button id="new-profile" class="quiet">＋ Nouveau profil</button><form id="profile-form" hidden><input id="profile-name" placeholder="Nom du profil" aria-label="Nom du profil" maxlength="64" required><button type="button" id="choose-folder">Choisir un dossier</button><span id="folder-path"></span><div class="form-actions"><button type="button" id="cancel-form" class="quiet">Annuler</button><button type="submit" class="primary">Créer le profil</button></div></form></div></section>
+<section id="install-panel" class="glass"><button id="install-toggle" class="capsule"><span class="upload symbol"></span><span>Installer des fichiers</span><span class="chevron"></span></button><div class="install-content"><div id="install-icon" class="upload hero-icon"></div><h2 id="drop-title">Déposez vos fichiers</h2><p id="drop-subtitle">Ils seront installés automatiquement.</p><button id="browse">Parcourir</button><button id="undo" class="quiet" hidden>Annuler l’installation</button><div id="conflict" hidden><p id="conflict-text"></p><button id="reject" class="quiet">Annuler</button><button id="replace">Remplacer et sauvegarder</button></div><details id="error-details" hidden><summary>Détails</summary><pre id="error-text"></pre></details><button id="recover" hidden>Restaurer l’opération interrompue</button></div></section>
+</main><footer role="status" aria-live="polite"><span id="status-dot"></span><span id="status">Prêt à installer</span></footer><div id="context-menu" role="menu" hidden></div><script src="app.js"></script></body></html>

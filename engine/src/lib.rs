@@ -1,3 +1,4 @@
+mod desktop;
 mod catalog;
 mod clean;
 mod detect;
@@ -66,6 +67,8 @@ pub struct Profile {
     pub id: String,
     pub name: String,
     pub entries: Vec<Entry>,
+    #[serde(default)]
+    pub folder: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -79,6 +82,10 @@ pub struct Quarantined {
 
 #[derive(Clone, Default, Deserialize, Serialize)]
 struct State {
+    #[serde(default)]
+    selected: Option<String>,
+    #[serde(default)]
+    undo: Vec<transaction::Step>,
     initialized: bool,
     installations: Vec<Installation>,
     profiles: Vec<Profile>,
@@ -91,6 +98,8 @@ struct State {
 
 #[derive(Serialize)]
 pub struct Snapshot {
+    selected: Option<String>,
+    can_undo: bool,
     installations: Vec<Installation>,
     profiles: Vec<Profile>,
     active: Option<String>,
@@ -182,6 +191,8 @@ impl Engine {
 
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
+            selected: self.state.selected.clone(),
+            can_undo: !self.state.undo.is_empty(),
             installations: self.state.installations.clone(),
             profiles: self.state.profiles.clone(),
             active: if self.state.journal.is_none() {
@@ -307,6 +318,7 @@ impl Engine {
             id: id.clone(),
             name: name.into(),
             entries: Vec::new(),
+            folder: None,
         });
         self.save(next)?;
         Ok(id)
