@@ -7,6 +7,7 @@ mod import;
 mod paths;
 mod profiles;
 mod transaction;
+pub mod updates;
 
 use anyhow::{bail, ensure, Context, Result};
 use catalog::manual_destination;

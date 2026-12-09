@@ -92,3 +92,10 @@
 - Confirmation adaptée aux configurations déjà appliquées, sans fausse promesse de sauvegarde.
 - Tests de changement de version après aperçu et de préservation de l’annulation sans changement.
 - 44 tests moteur locaux, 45 sur Windows et 20 tests d’interface ; galerie de treize captures et documentation actualisée.
+
+## 1.0.1 — Mise à jour depuis GitHub
+- Bouton conditionnel dans l’en-tête : nouvelle release installable ou code non publié.
+- Téléchargement Windows borné, SHA-256 obligatoire issu de l’API GitHub, source officielle imposée.
+- Installation NSIS silencieuse sur clic, redémarrage et verrouillage du moteur pendant le lancement.
+- Vérification périodique discrète, fonctionnement hors ligne préservé.
+- Tests de versions, manifeste hostile, empreinte manquante, taille excessive et actions du bouton.

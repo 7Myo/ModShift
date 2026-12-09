@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod updates;
+
 use modshift_engine::Engine;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -149,6 +151,7 @@ async fn modshift(app: tauri::AppHandle, request: Request) -> Result<Value, Stri
 #[serde(rename_all = "snake_case")]
 enum OfficialLink {
     Github,
+    Repository,
     SteamHelp,
     EpicHelp,
     RockstarHelp,
@@ -159,6 +162,7 @@ enum OfficialLink {
 fn open_official(app: tauri::AppHandle, link: OfficialLink) -> Result<(), String> {
     let url = match link {
         OfficialLink::Github => "https://github.com/7Myo",
+        OfficialLink::Repository => "https://github.com/7Myo/ModShift/commits/main",
         OfficialLink::SteamHelp => "https://help.steampowered.com/en/faqs/view/0C48-FCBD-DA71-93EB",
         OfficialLink::EpicHelp => "https://www.epicgames.com/help/en-US/c-Category_EpicGamesStore/c-EpicGamesStore_LauncherSupport/how-do-i-verify-game-files-in-the-epic-games-launcher-a000084923",
         OfficialLink::RockstarHelp => "https://support.rockstargames.com/articles/1LPrvXoriD2629aSKW2gnQ/how-to-verify-game-files-in-the-rockstar-games-launcher",
@@ -218,10 +222,13 @@ fn main() {
                 })
                 .map_err(|error| format!("{error:#}"));
             app.manage(Mutex::new(store));
+            app.manage(updates::PendingUpdate::new(None));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             modshift,
+            updates::check_updates,
+            updates::install_update,
             native_material,
             open_official,
             open_profile_folder

@@ -50,6 +50,16 @@ async function boot(page, empty = false, mode = null) {
       window.__TAURI__ = {
         core: {
           invoke: async (command, args = {}) => {
+            if (command === "check_updates")
+              return mode === "update"
+                ? { version: "1.0.2", code_changed: true }
+                : mode === "code-update"
+                  ? { version: null, code_changed: true }
+                  : { version: null, code_changed: false };
+            if (command === "install_update") {
+              window.updateInvoked = true;
+              return null;
+            }
             if (command === "native_material") return false;
             if (command === "open_profile_folder") return null;
             if (command === "open_official") {
@@ -549,4 +559,30 @@ test("idle interface has no redundant status footer", async ({ page }) => {
   await expect(page.locator("footer")).toBeHidden();
   await expect(page.locator("#status")).toBeEmpty();
   await page.screenshot({ path: "artifacts/idle-clean.png" });
+});
+
+test("release update is visible at top left and installs only on click", async ({
+  page,
+}) => {
+  await boot(page, false, "update");
+  const button = page.locator("#app-update");
+  await expect(button).toBeVisible();
+  await expect(button).toHaveText("Mettre à jour");
+  await expect(button).toBeEnabled();
+  expect(await page.evaluate(() => window.updateInvoked)).toBeUndefined();
+  await page.screenshot({ path: "artifacts/update-available.png" });
+  await button.click();
+  await expect.poll(() => page.evaluate(() => window.updateInvoked)).toBe(true);
+});
+test("unpublished code opens repository without installing", async ({
+  page,
+}) => {
+  await boot(page, false, "code-update");
+  await expect(page.locator("#app-update")).toHaveText("Code disponible");
+  await page.locator("#app-update").click();
+  await expect
+    .poll(() => page.evaluate(() => window.openedOfficial))
+    .toBe("repository");
+  expect(await page.evaluate(() => window.updateInvoked)).toBeUndefined();
+  await page.screenshot({ path: "artifacts/update-code.png" });
 });

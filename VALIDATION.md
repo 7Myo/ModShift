@@ -37,3 +37,7 @@ Aucune signature Authenticode n’est configurée. L’attestation GitHub Action
 ## Contrôles supplémentaires 1.0
 
 Refus d’une confirmation après changement de version GTA, annulation conservée lors d’une activation sans changement, boutons cohérents avec la version de sauvegarde, absence de texte de statut au repos. Treize captures de présentation sont accessibles dans la galerie. Aucun essai Windows interactif supplémentaire n’est revendiqué.
+
+## Mise à jour 1.0.1
+
+46 tests moteur locaux et 22 tests d’interface, compilation croisée Windows et audits de dépendances. Windows ajoute un test de fichier verrouillé. Tests nouveaux : version stable plus récente uniquement, origine imposée, empreinte obligatoire, téléchargement trop grand refusé, installation sur clic et code non publié sans installation. Le cycle complet NSIS de mise à jour et de redémarrage reste à vérifier sur un poste Windows réel. Le contrôle utilise l’empreinte de l’API GitHub via HTTPS ; aucune signature privée n’est configurée.

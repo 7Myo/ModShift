@@ -146,7 +146,7 @@ function render() {
 function controls() {
   document
     .querySelectorAll(
-      ".profile-select,.profile-more,#new-profile,#choose-folder,#browse,#undo,#replace,#reject,#recover,#restore-legacy,#profile-form button[type=submit],#profile-tools button,#save-detected,#tools-back,#configure-detected",
+      "#app-update,.profile-select,.profile-more,#new-profile,#choose-folder,#browse,#undo,#replace,#reject,#recover,#restore-legacy,#profile-form button[type=submit],#profile-tools button,#save-detected,#tools-back,#configure-detected",
     )
     .forEach((button) => {
       button.disabled =
@@ -855,4 +855,41 @@ async function init() {
       }
     });
 }
-init();
+init()
+  .then(checkUpdates)
+  .catch(() => {});
+
+let updateVersion = null;
+let lastUpdateCheck = 0;
+async function checkUpdates() {
+  if (!tauri || busy || Date.now() - lastUpdateCheck < 300000) return;
+  lastUpdateCheck = Date.now();
+  try {
+    const result = await tauri.core.invoke("check_updates");
+    updateVersion = result.version || null;
+    const button = $("#app-update");
+    button.hidden = !updateVersion && !result.code_changed;
+    button.textContent = updateVersion ? "Mettre à jour" : "Code disponible";
+    button.title = updateVersion
+      ? "Installer ModShift " + updateVersion
+      : "Nouveaux commits sur GitHub · aucune version installable disponible";
+    button.setAttribute("aria-label", button.title);
+    controls();
+  } catch {}
+}
+$("#app-update").onclick = async () => {
+  if (!updateVersion) {
+    tauri.core
+      .invoke("open_official", { link: "repository" })
+      .catch(() => status("Impossible d’ouvrir GitHub", true));
+    return;
+  }
+  await run(async () => {
+    status("Téléchargement et vérification de la mise à jour…");
+    await tauri.core.invoke("install_update");
+  });
+  lastUpdateCheck = 0;
+  await checkUpdates();
+};
+setInterval(checkUpdates, 1800000);
+window.addEventListener("focus", checkUpdates);

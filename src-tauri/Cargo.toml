@@ -1,6 +1,6 @@
 [package]
 name = "modshift"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 license = "MIT"
 
@@ -15,3 +15,6 @@ modshift-engine = { path = "../engine" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 anyhow = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls", "stream"] }
+sha2 = "0.10"
+tempfile = "3"

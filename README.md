@@ -1,8 +1,8 @@
-# ModShift 1.0.0
+# ModShift 1.0.1
 
 Une fenêtre. Deux panneaux. Déposez vos fichiers, ModShift les installe dans le dossier du profil choisi.
 
-**[Télécharger ModShift pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.0.0/ModShift_1.0.0_x64-setup.exe)** · [Notes de version](https://github.com/7Myo/ModShift/releases/tag/v1.0.0) · [GitHub de 7Myo](https://github.com/7Myo)
+**[Télécharger ModShift pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.0.1/ModShift_1.0.1_x64-setup.exe)** · [Notes de version](https://github.com/7Myo/ModShift/releases/tag/v1.0.1) · [GitHub de 7Myo](https://github.com/7Myo)
 
 ![Installation — thème clair](docs/screenshots/v1.0.0/light-install.png)
 
@@ -12,7 +12,7 @@ Une fenêtre. Deux panneaux. Déposez vos fichiers, ModShift les installe dans l
 
 ## Installer l’application
 
-1. Téléchargez `ModShift_1.0.0_x64-setup.exe` depuis la release.
+1. Téléchargez `ModShift_1.0.1_x64-setup.exe` depuis la release.
 2. Ouvrez-le et suivez l’assistant, puis lancez ModShift depuis le menu Démarrer.
 3. Choisissez un nom de profil et son dossier de destination.
 
@@ -102,7 +102,7 @@ La revue de sécurité puis l’audit ont corrigé neuf avis RustSec par mise à
 L’exécutable n’est pas signé Authenticode. Les essais interactifs Windows et les essais en jeu restent à réaliser ; les builds et les tests automatisés sont détaillés dans [VALIDATION.md](VALIDATION.md). Le fichier `SHA256SUMS.txt` joint à la release permet de vérifier le téléchargement avec PowerShell :
 
 ```powershell
-Get-FileHash .\ModShift_1.0.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\ModShift_1.0.1_x64-setup.exe -Algorithm SHA256
 ```
 
 ## Développer et vérifier
@@ -125,3 +125,11 @@ Les tests moteur utilisent de vrais fichiers temporaires. Les tests de présenta
 Pour reproduire les contrôles de dépendances : `npm audit`, puis `cargo install cargo-audit --version 0.23.0 --locked` et `cargo audit`. Les workflows vérifient les tests et produisent un installateur Windows ; la publication contrôle la provenance et l’attestation de cet installateur.
 
 [Historique des versions](CHANGELOG.md) · [Revue 0.9.1](docs/security/REVIEW-0.9.1.md) · [Audit 0.9.2](docs/security/AUDIT-0.9.2.md) · [Licence MIT](LICENSE) · [Licence du logo GitHub](THIRD_PARTY_NOTICES.md)
+
+## Mises à jour
+
+À partir de la version 1.0.1, ModShift vérifie les releases officielles au lancement, toutes les trente minutes et au retour dans la fenêtre (au plus une vérification toutes les cinq minutes). Le bouton **Mettre à jour**, en haut à gauche, apparaît si une version stable plus récente dispose d’un installateur x64 avec une empreinte GitHub valide. Un clic télécharge le fichier, contrôle sa taille et son SHA-256, puis lance l’installation silencieuse et le redémarrage de l’application. Les opérations du moteur doivent être terminées et aucune récupération ne doit rester en attente.
+
+**Code disponible** signale des commits différents de ceux du build installé ; ce bouton ouvre le dépôt et n’installe aucun code non publié. Une erreur réseau pendant la vérification ne bloque pas l’application. Le téléchargement demande une connexion à GitHub ; les données des profils et les fichiers de mods ne sont pas envoyés. La première installation de 1.0.1 depuis 1.0.0 doit être manuelle, car 1.0.0 ne possède pas encore ce mécanisme.
+
+L’empreinte provient de l’API officielle GitHub via HTTPS, avec une origine et un nom d’installateur imposés. Elle protège contre un fichier incomplet ou différent de l’asset déclaré, pas contre une compromission du compte de publication. Ce mécanisme n’est pas une signature Authenticode. Le cycle d’installation et de redémarrage doit encore être essayé sur une machine Windows réelle.
