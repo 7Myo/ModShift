@@ -1,6 +1,6 @@
-mod desktop;
 mod catalog;
 mod clean;
+mod desktop;
 mod detect;
 mod import;
 mod paths;
@@ -141,6 +141,7 @@ pub struct Engine {
     state: State,
     _lock: File,
     draft: Option<Draft>,
+    direct_approval: Option<Vec<(PathBuf, Option<String>)>>,
     clean: Option<clean::CleanPlan>,
 }
 
@@ -170,6 +171,7 @@ impl Engine {
             state,
             _lock: lock,
             draft: None,
+            direct_approval: None,
             clean: None,
         };
         fs::create_dir_all(paths::target(&engine.data, "blobs")?)?;
@@ -352,6 +354,7 @@ impl Engine {
     pub fn preview_import(&mut self, sources: &[PathBuf]) -> Result<ImportPreview> {
         self.ready()?;
         self.draft = None;
+        self.direct_approval = None;
         ensure!(
             !sources.iter().any(|source| {
                 paths::root(source).is_ok_and(|source| paths::overlap(&self.data, &source))
@@ -368,6 +371,7 @@ impl Engine {
 
     pub fn cancel_import(&mut self) {
         self.draft = None;
+        self.direct_approval = None;
     }
 
     pub fn commit_import(
@@ -481,6 +485,7 @@ impl Engine {
         }
         self.save(next)?;
         self.draft = None;
+        self.direct_approval = None;
         Ok(ImportResult {
             conflicts: Vec::new(),
             added,

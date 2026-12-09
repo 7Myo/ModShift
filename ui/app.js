@@ -10,7 +10,10 @@ const active = () => state?.profiles.find(p => p.id === state.selected);
 const manage = value => {
   $('#app').classList.toggle('manage', value);
   $('#profile-toggle').setAttribute('aria-expanded', String(value));
-  $('#install-panel').inert = false;
+  $('.profile-content').inert = !value;
+  $('.install-content').inert = value;
+  $('#profile-toggle').inert = value;
+  $('#install-toggle').inert = !value;
 };
 function status(text, error = false) { $('#status').textContent = text; document.body.classList.toggle('error', error); }
 function reset() {
@@ -66,7 +69,12 @@ function closeForm() { $('#profile-form').hidden = true; $('#profile-list').hidd
 async function chooseFolder() { return tauri?.dialog.open({directory:true,multiple:false}); }
 function setFolder(path) {
   folder = path; $('#folder-path').textContent = path;
-  if (!$('#profile-name').value.trim()) $('#profile-name').value = path.replace(/[\\/]+$/,'').split(/[\\/]/).pop();
+  if (!$('#profile-name').value.trim()) {
+    const parts = path.replace(/[\\/]+$/,'').split(/[\\/]/);
+    let name = parts.pop();
+    if (/^(mods?|plugins|addons|data)$/i.test(name) && parts.length) name = parts.pop();
+    $('#profile-name').value = name;
+  }
 }
 async function saveProfile() {
   if (!folder) throw new Error('Choisissez un dossier de destination.');
@@ -126,6 +134,10 @@ document.addEventListener('keydown', e => {if(e.key === 'Escape') {$('#context-m
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => e.preventDefault());
 async function init() {
+  manage(false);
+  if (tauri) {
+    try { if (await tauri.core.invoke('native_material')) document.body.classList.add('native-material'); } catch { /* Opaque material remains available. */ }
+  }
   await run(async () => {state = await api('snapshot'); if (!state.profiles.length) form(); else if (!state.selected) state = await api('select_profile',{id:state.active || state.profiles[0].id}); if (state.pending) {manage(false); status('Récupération nécessaire',true);} });
   if (tauri) await tauri.webview.getCurrentWebview().onDragDropEvent(event => {
     const type = event.payload.type;
