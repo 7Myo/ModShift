@@ -735,7 +735,7 @@ fn missing_undo_backup_is_rejected_before_any_target_write() -> Result<()> {
     for name in ["a.ytd", "b.ytd"] {
         assert_eq!(fs::read(f.legacy.join(name))?, b"new");
     }
-    let internal = format!("folder-{id}");
+    let internal = f.engine.state.undo[0].destination.installation.clone();
     assert!(f
         .engine
         .set_installation(Some(&internal), &f.enhanced)
@@ -761,5 +761,27 @@ fn rejects_zip_metadata_limits_before_extraction() -> Result<()> {
     fs::write(&archive, &end)?;
     assert!(f.engine.preview_import(&[archive]).is_err());
     assert!(f.engine.draft.is_none());
+    Ok(())
+}
+
+#[test]
+fn changing_profile_folder_keeps_undo_bound_to_original_folder() -> Result<()> {
+    let mut f = Fixture::new()?;
+    f.engine
+        .edit_profile(None, "Move", Some(&f.legacy), false)?;
+    let id = f.engine.state.selected.clone().unwrap();
+    let source = f.temp.path().join("a.ytd");
+    fs::write(&source, b"mod")?;
+    f.engine.preview_import(std::slice::from_ref(&source))?;
+    f.engine.install_direct(&id, false)?;
+    f.engine
+        .edit_profile(Some(&id), "Move", Some(&f.enhanced), false)?;
+    f.engine.undo_direct()?;
+    assert!(!f.legacy.join("a.ytd").exists());
+    assert!(!f.enhanced.join("a.ytd").exists());
+    f.engine.preview_import(&[source])?;
+    f.engine.install_direct(&id, false)?;
+    assert_eq!(fs::read(f.enhanced.join("a.ytd"))?, b"mod");
+    assert!(!f.legacy.join("a.ytd").exists());
     Ok(())
 }

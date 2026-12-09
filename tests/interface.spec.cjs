@@ -11,11 +11,21 @@ async function boot(page, empty = false, mode = null) {
             ],
         selected: "one",
         can_undo: false,
-        pending: false,
+        pending: mode === "pending",
       };
       window.__TAURI__ = {
         core: {
-          invoke: async (_, { request: r }) => {
+          invoke: async (command, args = {}) => {
+            if (command === "native_material") return false;
+            if (command === "open_profile_folder") return null;
+            if (command === "open_official") {
+              window.openedOfficial = args.link;
+              return null;
+            }
+            const r = args.request;
+            if (r.action === "recover") state.pending = false;
+            if (r.action === "edit_profile" && mode === "profile-error")
+              throw new Error("Ce nom existe déjà.");
             if (r.action === "preview_import" && mode === "error")
               throw new Error("Archive illisible. Déposez un ZIP valide.");
             if (r.action === "select_profile") state.selected = r.id;
@@ -110,9 +120,7 @@ test("native drop installs and exposes undo", async ({ page }) => {
       payload: { type: "drop", paths: ["C:\\Downloads\\pack.zip"] },
     }),
   );
-  await expect(page.locator("#drop-title")).toHaveText(
-    "2 fichier(s) installé(s)",
-  );
+  await expect(page.locator("#drop-title")).toHaveText("2 fichiers installés");
   await page.locator("#undo").click();
   await expect(page.locator("#status")).toContainText("restaurés");
 });
@@ -142,9 +150,7 @@ test("conflict waits for an explicit decision", async ({ page }) => {
   );
   await page.screenshot({ path: "artifacts/conflict.png" });
   await page.locator("#replace").click();
-  await expect(page.locator("#drop-title")).toHaveText(
-    "2 fichier(s) installé(s)",
-  );
+  await expect(page.locator("#drop-title")).toHaveText("2 fichiers installés");
 });
 test("unresolved errors retain accessible details", async ({ page }) => {
   await boot(page, false, "error");
@@ -157,4 +163,55 @@ test("unresolved errors retain accessible details", async ({ page }) => {
   await page.screenshot({ path: "artifacts/error.png" });
   await page.waitForTimeout(4600);
   await expect(page.locator("#error-text")).toBeVisible();
+});
+
+test("empty state leads directly back to profile creation", async ({
+  page,
+}) => {
+  await boot(page, true);
+  await page.locator("#cancel-form").click();
+  await expect(page.locator("#drop-title")).toHaveText(
+    "Choisissez votre dossier",
+  );
+  await page.locator("#browse").click();
+  await expect(page.locator("#profile-form")).toBeVisible();
+  await page.screenshot({ path: "artifacts/create-profile.png" });
+});
+test("profile validation preserves the form and entered name", async ({
+  page,
+}) => {
+  await boot(page, true, "profile-error");
+  await page.locator("#choose-folder").click();
+  await page.locator("#profile-name").fill("Skyrim");
+  await page.locator("#profile-form button[type=submit]").click();
+  await expect(page.locator("#form-error")).toHaveText("Ce nom existe déjà.");
+  await expect(page.locator("#profile-name")).toHaveValue("Skyrim");
+  await expect(page.locator("#app")).toHaveClass(/manage/);
+});
+test("recovery is explicit and blocks writes until restored", async ({
+  page,
+}) => {
+  await boot(page, false, "pending");
+  await expect(page.locator("#drop-title")).toHaveText(
+    "Installation interrompue",
+  );
+  await expect(page.locator("#browse")).toBeHidden();
+  await page.locator("#recover").click();
+  await expect(page.locator("#recover")).toBeHidden();
+  await expect(page.locator("#browse")).toBeVisible();
+});
+test("profile names are rendered as text and reduced motion remains usable", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await boot(page, true);
+  await page.locator("#choose-folder").click();
+  await page.locator("#profile-name").fill("<img src=x onerror=alert(1)>");
+  await page.locator("#profile-form button[type=submit]").click();
+  await expect(page.locator("#active-name")).toHaveText(
+    "<img src=x onerror=alert(1)>",
+  );
+  expect(await page.locator("#active-name img").count()).toBe(0);
+  await page.locator("#profile-toggle").click();
+  await expect(page.locator("#app")).toHaveClass(/manage/);
 });

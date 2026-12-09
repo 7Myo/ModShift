@@ -157,7 +157,17 @@ impl Engine {
             .draft
             .as_ref()
             .context("Déposez à nouveau vos fichiers.")?;
-        let installation = format!("folder-{id}");
+        let prefix = format!("folder-{id}");
+        let installation = self
+            .state
+            .installations
+            .iter()
+            .find(|i| {
+                (i.id == prefix || i.id.starts_with(&format!("{prefix}-")))
+                    && paths::equivalent(&i.root, &folder)
+            })
+            .map(|i| i.id.clone())
+            .unwrap_or_else(|| format!("{prefix}-{}", Uuid::new_v4().simple()));
         let mut seen = BTreeSet::new();
         let mut conflicts = vec![];
         let mut steps = vec![];
@@ -170,7 +180,7 @@ impl Engine {
                 "Plusieurs fichiers ciblent {relative}."
             );
             let path = paths::target(&folder, &relative)?;
-            ensure!(!self.state.managed.values().any(|m| self.resolve(&m.destination).is_ok_and(|p| paths::equivalent(&p, &path))), "Ce fichier est géré par un ancien profil : restaurez Vanilla avec la version précédente avant de le remplacer.");
+            ensure!(!self.state.managed.values().any(|m| self.resolve(&m.destination).is_ok_and(|p| paths::equivalent(&p, &path))), "Ce fichier est géré par un ancien profil : restaurez d’abord les anciens fichiers depuis ModShift.");
             let before = paths::hash(&path)?;
             fingerprint.push((path.clone(), before.clone()));
             let after = self.store_file(&file.path)?;
@@ -220,18 +230,6 @@ impl Engine {
                 game: Game::Legacy,
                 root: folder.clone(),
             });
-        }
-        let existing = next
-            .installations
-            .iter_mut()
-            .find(|i| i.id == installation)
-            .unwrap();
-        if !paths::equivalent(&existing.root, &folder) {
-            ensure!(
-                next.undo.is_empty(),
-                "Annulez la dernière installation avant de changer de destination."
-            );
-            existing.root = folder;
         }
         self.save(next.clone())?;
         next.undo = steps.clone();

@@ -32,12 +32,28 @@ function reset() {
   $("#drop-title").textContent = "Déposez vos fichiers";
   $("#drop-subtitle").textContent = "Ils seront installés automatiquement.";
   $("#browse").hidden = false;
+  $("#browse").textContent = active()?.folder ? "Parcourir" : "Créer un profil";
+  $("#error-details").hidden = true;
+  if (!active()?.folder) {
+    $("#drop-title").textContent = "Choisissez votre dossier";
+    $("#drop-subtitle").textContent =
+      "Créez un profil pour installer vos fichiers.";
+  }
 }
 function render() {
   $("#active-name").textContent = active()?.name || "Mes profils";
-  $("#profile-count").textContent = String(state.profiles.length);
+
   $("#undo").hidden = !state.can_undo;
   $("#recover").hidden = !state.pending;
+  $("#restore-legacy").hidden = !state.active || state.pending;
+  if (state.pending) {
+    $("#drop-title").textContent = "Installation interrompue";
+    $("#drop-subtitle").textContent =
+      "Restaurez les fichiers avant de continuer.";
+    $("#browse").hidden = true;
+    $("#undo").hidden = true;
+    status("Récupération nécessaire", true);
+  }
   $("#profile-list").replaceChildren();
   for (const profile of state.profiles) {
     const row = document.createElement("div");
@@ -54,8 +70,13 @@ function render() {
     select.onclick = () =>
       run(async () => {
         state = await api("select_profile", { id: profile.id });
+        closeForm();
         if (!profile.folder) form(profile);
-        else manage(false);
+        else {
+          manage(false);
+          reset();
+          status("Prêt à installer");
+        }
       });
     const more = document.createElement("button");
     more.className = "profile-more";
@@ -70,36 +91,67 @@ function render() {
     $("#profile-list").append(row);
   }
 }
-async function run(task) {
+function controls() {
+  document
+    .querySelectorAll(
+      ".profile-select,.profile-more,#new-profile,#choose-folder,#browse,#undo,#replace,#reject,#recover,#restore-legacy,#profile-form button[type=submit]",
+    )
+    .forEach((button) => {
+      button.disabled =
+        busy || Boolean(state?.pending && button.id !== "recover");
+    });
+}
+async function run(task, progress = false) {
   if (busy) return;
   clearTimeout(timer);
   busy = true;
   document.body.classList.add("busy");
   $("#app").setAttribute("aria-busy", "true");
-  $("#error-details").hidden = true;
+  $("#context-menu").hidden = true;
+  $("#form-error").hidden = true;
+  document.body.classList.toggle("installing", progress);
+  controls();
   try {
     await task();
   } catch (error) {
-    manage(false);
-    reset();
-    status("Impossible de terminer l’opération", true);
-    $("#drop-title").textContent = "Une vérification est nécessaire";
-    $("#drop-subtitle").textContent = String(error).split("\n")[0];
-    $("#error-details").hidden = false;
-    $("#error-text").textContent = String(error);
+    const message = error instanceof Error ? error.message : String(error);
+    if (!$("#profile-form").hidden && $("#app").classList.contains("manage")) {
+      $("#form-error").textContent = message;
+      $("#form-error").hidden = false;
+      status("Vérifiez le profil", true);
+    } else {
+      manage(false);
+      reset();
+      $("#drop-title").textContent = "Installation non terminée";
+      $("#drop-subtitle").textContent = message.split("\n")[0];
+      $("#error-details").hidden = false;
+      $("#error-details").open = false;
+      $("#error-text").textContent = message;
+      status("Une vérification est nécessaire", true);
+      if (conflictProfile) {
+        conflictProfile = null;
+        $("#conflict").hidden = true;
+        try {
+          await api("cancel_import");
+        } catch {}
+      }
+    }
     try {
       state = await api("snapshot");
-    } catch {
-
-    }
+    } catch {}
   } finally {
     busy = false;
-    document.body.classList.remove("busy");
+    document.body.classList.remove("busy", "installing");
     $("#app").setAttribute("aria-busy", "false");
     if (state) render();
+    controls();
   }
 }
 function form(profile = null) {
+  $("#panel-title").textContent = profile
+    ? "Modifier le profil"
+    : "Nouveau profil";
+  $("#form-error").hidden = true;
   editing = profile;
   folder = profile?.folder || null;
   $("#profile-form").hidden = false;
@@ -114,6 +166,8 @@ function form(profile = null) {
   $("#profile-name").focus();
 }
 function closeForm() {
+  $("#panel-title").textContent = "Mes profils";
+  $("#form-error").hidden = true;
   $("#profile-form").hidden = true;
   $("#profile-list").hidden = false;
   $("#new-profile").hidden = false;
@@ -163,10 +217,26 @@ function menu(profile, x, y) {
         run(async () => {
           state = await api("edit_profile", {
             id: profile.id,
-            name: profile.name + " — copie",
+            name: (() => {
+              const base = profile.name.slice(0, 48);
+              let name = base + " — copie",
+                index = 2;
+              while (
+                state.profiles.some(
+                  (p) =>
+                    p.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+                )
+              )
+                name = base + " — copie " + index++;
+              return name;
+            })(),
             folder: null,
             duplicate: true,
           });
+          closeForm();
+          manage(false);
+          reset();
+          status("Profil dupliqué");
         }),
     ],
     [
@@ -174,6 +244,7 @@ function menu(profile, x, y) {
       () =>
         run(async () => {
           state = await api("delete_profile", { id: profile.id });
+          if (state.pending) return;
           if (!state.profiles.length) form();
         }),
     ],
@@ -195,6 +266,7 @@ function menu(profile, x, y) {
   box.querySelector("button").focus();
 }
 async function finishInstall(id, replace = false) {
+  $("#error-details").hidden = true;
   const response = await api("install_direct", { id, replace });
   state = response.state;
   if (response.result.conflicts.length) {
@@ -204,20 +276,31 @@ async function finishInstall(id, replace = false) {
     $("#drop-title").textContent = "Des fichiers existent déjà";
     $("#drop-subtitle").textContent =
       response.result.conflicts.length +
-      " fichier(s) différent(s). Les originaux seront sauvegardés.";
+      (response.result.conflicts.length === 1
+        ? " fichier différent. L’original sera sauvegardé."
+        : " fichiers différents. Les originaux seront sauvegardés.");
     $("#conflict-text").textContent = response.result.conflicts
       .slice(0, 3)
       .join(", ");
+    $("#conflict-files").textContent = response.result.conflicts.join("\n");
+    $("#conflict-details").open = false;
     status("Votre décision est nécessaire");
     return;
   }
   conflictProfile = null;
   $("#conflict").hidden = true;
   document.body.classList.add("success");
-  $("#drop-title").textContent =
-    response.result.installed + " fichier(s) installé(s)";
+  $("#drop-title").textContent = response.result.installed
+    ? response.result.installed +
+      (response.result.installed === 1
+        ? " fichier installé"
+        : " fichiers installés")
+    : "Déjà en place";
   $("#drop-subtitle").textContent = response.result.duplicates
-    ? response.result.duplicates + " doublon(s) ignoré(s)."
+    ? response.result.duplicates +
+      (response.result.duplicates === 1
+        ? " doublon ignoré."
+        : " doublons ignorés.")
     : "Tout est en place.";
   $("#browse").hidden = true;
   status("Installation terminée");
@@ -229,7 +312,7 @@ async function finishInstall(id, replace = false) {
 async function install(paths) {
   if (busy || conflictProfile || !paths?.length) return;
   if (!active()?.folder) {
-    form(active());
+    form(active() || null);
     return;
   }
   const id = active().id;
@@ -242,7 +325,7 @@ async function install(paths) {
     status("Installation en cours…");
     await api("preview_import", { sources: paths });
     await finishInstall(id);
-  });
+  }, true);
 }
 $("#profile-toggle").onclick = () => {
   if (!conflictProfile) manage(true);
@@ -252,7 +335,14 @@ $("#install-toggle").onclick = () => {
   manage(false);
 };
 $("#new-profile").onclick = () => form();
-$("#cancel-form").onclick = () => closeForm();
+$("#cancel-form").onclick = () => {
+  closeForm();
+  if (!state?.profiles.length) {
+    manage(false);
+    reset();
+    status("Créez votre premier profil");
+  }
+};
 $("#choose-folder").onclick = () =>
   run(async () => {
     const path = await chooseFolder();
@@ -263,6 +353,10 @@ $("#profile-form").onsubmit = (e) => {
   run(saveProfile);
 };
 $("#browse").onclick = () => {
+  if (!active()?.folder) {
+    form(active() || null);
+    return;
+  }
   if (!busy)
     tauri?.dialog
       .open({ multiple: true, directory: false })
@@ -284,6 +378,12 @@ $("#undo").onclick = () =>
     reset();
     status("Installation annulée · fichiers restaurés");
   });
+$("#restore-legacy").onclick = () =>
+  run(async () => {
+    state = await api("restore_legacy");
+    reset();
+    status("Anciens fichiers restaurés");
+  }, true);
 $("#recover").onclick = () =>
   run(async () => {
     state = await api("recover");
@@ -310,21 +410,17 @@ async function init() {
     try {
       if (await tauri.core.invoke("native_material"))
         document.body.classList.add("native-material");
-    } catch {
-
-    }
+    } catch {}
   }
   await run(async () => {
     state = await api("snapshot");
+    if (state.pending) return;
     if (!state.profiles.length) form();
     else if (!state.selected)
       state = await api("select_profile", {
         id: state.active || state.profiles[0].id,
       });
-    if (state.pending) {
-      manage(false);
-      status("Récupération nécessaire", true);
-    }
+    reset();
   });
   if (tauri)
     await tauri.webview.getCurrentWebview().onDragDropEvent((event) => {

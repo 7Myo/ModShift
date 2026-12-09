@@ -39,10 +39,6 @@ header {
   color: var(--muted);
   padding: 0 7px;
 }
-.version {
-  letter-spacing: 0.5px;
-  font-weight: 400;
-}
 main {
   flex: 1;
   min-height: 0;
@@ -447,7 +443,7 @@ pre {
   max-height: 80px;
   overflow: auto;
 }
-.busy .hero-icon {
+.installing .hero-icon {
   width: 30px;
   height: 30px;
   border: 2px solid #909aa533;
@@ -455,8 +451,8 @@ pre {
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
-.busy .hero-icon:before,
-.busy .hero-icon:after,
+.installing .hero-icon:before,
+.installing .hero-icon:after,
 .success .hero-icon:before {
   display: none;
 }
@@ -557,4 +553,31 @@ body.native-material {
   body.native-material {
     background: Canvas;
   }
+}
+
+#form-error {
+  color: #b46d55;
+  text-align: left;
+  margin: 0;
+  font-size: 12px;
+}
+#conflict-files {
+  text-align: left;
+  max-height: 70px;
+}
+#conflict-details {
+  margin: 0 0 12px;
+}
+#drop-subtitle,
+#conflict-text {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+h2 {
+  text-align: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.profile-row:focus-within .profile-more {
+  opacity: 1;
 }

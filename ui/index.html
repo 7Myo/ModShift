@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <header><span>MODSHIFT</span><span class="version">0.9.2</span></header>
+    <header><span>MODSHIFT</span></header>
     <main id="app">
       <section id="profiles-panel" class="glass">
         <button id="profile-toggle" class="capsule" aria-expanded="false">
@@ -17,8 +17,7 @@
         </button>
         <div class="profile-content">
           <div class="section-heading">
-            <h1>Mes profils</h1>
-            <span id="profile-count"></span>
+            <h1 id="panel-title">Mes profils</h1>
           </div>
           <div id="profile-list"></div>
           <button id="new-profile" class="quiet">＋ Nouveau profil</button>
@@ -32,6 +31,7 @@
             /><button type="button" id="choose-folder">
               Choisir un dossier</button
             ><span id="folder-path"></span>
+            <p id="form-error" role="alert" hidden></p>
             <div class="form-actions">
               <button type="button" id="cancel-form" class="quiet">
                 Annuler</button
@@ -55,6 +55,10 @@
           </button>
           <div id="conflict" hidden>
             <p id="conflict-text"></p>
+            <details id="conflict-details">
+              <summary>Voir les fichiers concernés</summary>
+              <pre id="conflict-files"></pre>
+            </details>
             <button id="reject" class="quiet">Annuler</button
             ><button id="replace">Remplacer et sauvegarder</button>
           </div>
@@ -62,7 +66,11 @@
             <summary>Détails</summary>
             <pre id="error-text"></pre>
           </details>
-          <button id="recover" hidden>Restaurer l’opération interrompue</button>
+          <button id="restore-legacy" class="quiet" hidden>
+            Restaurer les anciens fichiers</button
+          ><button id="recover" hidden>
+            Restaurer l’opération interrompue
+          </button>
         </div>
       </section>
     </main>

@@ -34,3 +34,10 @@
 - ZIP prévalidés avant allocation, politique CSP renforcée et actions GitHub verrouillées sur SHA.
 - Distribution restreinte aux builds de confiance avec vérification d’attestation.
 - 22 tests moteur réussis ; zéro vulnérabilité connue détectée par npm audit et cargo audit. Quatre avertissements de maintenance transitifs restent documentés.
+
+## 0.9.3 — Cohérence de l’interface
+- Suppression du numéro de version et du compteur décoratif dans la fenêtre.
+- Pluriels naturels, détails des conflits, erreurs de formulaire conservées sur place et état de récupération explicite.
+- Actions désactivées pendant une écriture, sans bloquer la fenêtre ni confondre sélection et progression.
+- Duplication avec nom disponible, sélection immédiate et conservation de la destination d’annulation après un changement de dossier.
+- 23 tests moteur et 11 tests d’interface réussis ; nouvelles captures inspectées.
