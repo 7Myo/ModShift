@@ -11,10 +11,22 @@ use tauri_plugin_opener::OpenerExt;
 #[serde(tag = "action", rename_all = "snake_case")]
 enum Request {
     Snapshot,
-    EditProfile { id: Option<String>, name: String, folder: Option<PathBuf>, duplicate: bool },
-    SelectProfile { id: String },
-    DeleteProfile { id: String },
-    InstallDirect { id: String, replace: bool },
+    EditProfile {
+        id: Option<String>,
+        name: String,
+        folder: Option<PathBuf>,
+        duplicate: bool,
+    },
+    SelectProfile {
+        id: String,
+    },
+    DeleteProfile {
+        id: String,
+    },
+    InstallDirect {
+        id: String,
+        replace: bool,
+    },
     UndoDirect,
     Detect,
     SetInstallation {
@@ -57,10 +69,19 @@ enum Request {
 fn dispatch(engine: &mut Engine, request: Request) -> anyhow::Result<Value> {
     match request {
         Request::Snapshot => {}
-        Request::EditProfile { id, name, folder, duplicate } => engine.edit_profile(id.as_deref(), &name, folder.as_deref(), duplicate)?,
+        Request::EditProfile {
+            id,
+            name,
+            folder,
+            duplicate,
+        } => engine.edit_profile(id.as_deref(), &name, folder.as_deref(), duplicate)?,
         Request::SelectProfile { id } => engine.select_profile(&id)?,
         Request::DeleteProfile { id } => engine.delete_profile(&id)?,
-        Request::InstallDirect { id, replace } => return Ok(json!({"result": engine.install_direct(&id, replace)?, "state": engine.snapshot()})),
+        Request::InstallDirect { id, replace } => {
+            return Ok(
+                json!({"result": engine.install_direct(&id, replace)?, "state": engine.snapshot()}),
+            )
+        }
         Request::UndoDirect => engine.undo_direct()?,
         Request::Detect => engine.detect()?,
         Request::SetInstallation { id, path } => engine.set_installation(id.as_deref(), &path)?,
@@ -148,9 +169,31 @@ async fn open_profile_folder(app: tauri::AppHandle, id: String) -> Result<(), St
     let path = {
         let engine: State<SharedEngine> = app.state();
         let guard = engine.lock().map_err(|e| e.to_string())?;
-        guard.as_ref().map_err(|e| e.clone())?.profile_folder(&id).map_err(|e| e.to_string())?
+        guard
+            .as_ref()
+            .map_err(|e| e.clone())?
+            .profile_folder(&id)
+            .map_err(|e| e.to_string())?
     };
-    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn native_material(window: tauri::WebviewWindow) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use tauri::window::{Effect, EffectsBuilder};
+        return window
+            .set_effects(EffectsBuilder::new().effect(Effect::Mica).build())
+            .is_ok();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = window;
+        false
+    }
 }
 
 fn main() {
@@ -167,7 +210,12 @@ fn main() {
             app.manage(Mutex::new(store));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![modshift, open_official, open_profile_folder])
+        .invoke_handler(tauri::generate_handler![
+            modshift,
+            native_material,
+            open_official,
+            open_profile_folder
+        ])
         .run(tauri::generate_context!())
         .expect("Impossible de lancer ModShift");
 }

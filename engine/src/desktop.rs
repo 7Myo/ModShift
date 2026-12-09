@@ -3,26 +3,62 @@ use crate::*;
 use transaction::Step;
 
 impl Engine {
-    pub fn edit_profile(&mut self, id: Option<&str>, name: &str, folder: Option<&Path>, duplicate: bool) -> Result<()> {
+    pub fn edit_profile(
+        &mut self,
+        id: Option<&str>,
+        name: &str,
+        folder: Option<&Path>,
+        duplicate: bool,
+    ) -> Result<()> {
         self.ready()?;
         let name = name.trim();
-        ensure!(!name.is_empty() && name.chars().count() <= 64 && !name.chars().any(char::is_control), "Nom de profil invalide.");
-        let folder = folder.map(|p| -> Result<PathBuf> {
-            let root = paths::root(p)?;
-            ensure!(root.is_dir() && !paths::overlap(&root, &self.data), "Dossier de destination invalide.");
-            Ok(root)
-        }).transpose()?;
+        ensure!(
+            !name.is_empty() && name.chars().count() <= 64 && !name.chars().any(char::is_control),
+            "Nom de profil invalide."
+        );
+        let folder = folder
+            .map(|p| -> Result<PathBuf> {
+                let root = paths::root(p)?;
+                ensure!(
+                    root.is_dir() && !paths::overlap(&root, &self.data),
+                    "Dossier de destination invalide."
+                );
+                Ok(root)
+            })
+            .transpose()?;
         let mut next = self.state.clone();
         let mut profile = if let Some(id) = id {
-            next.profiles.iter().find(|p| p.id == id).context("Profil introuvable.")?.clone()
+            next.profiles
+                .iter()
+                .find(|p| p.id == id)
+                .context("Profil introuvable.")?
+                .clone()
         } else {
-            Profile { id: Uuid::new_v4().to_string(), name: name.into(), entries: vec![], folder: None }
+            Profile {
+                id: Uuid::new_v4().to_string(),
+                name: name.into(),
+                entries: vec![],
+                folder: None,
+            }
         };
-        if duplicate { profile.id = Uuid::new_v4().to_string(); }
-        ensure!(!next.profiles.iter().any(|p| p.id != profile.id && p.name.to_lowercase() == name.to_lowercase()), "Ce nom existe déjà.");
+        if duplicate {
+            profile.id = Uuid::new_v4().to_string();
+        }
+        ensure!(
+            !next
+                .profiles
+                .iter()
+                .any(|p| p.id != profile.id && p.name.to_lowercase() == name.to_lowercase()),
+            "Ce nom existe déjà."
+        );
         profile.name = name.into();
-        if folder.is_some() { profile.folder = folder; }
-        ensure!(profile.folder.is_some(), "Choisissez le dossier de destination de ce profil.");
+        if folder.is_some() {
+            profile.folder = folder;
+        }
+        ensure!(
+            profile.folder.is_some(),
+            "Choisissez le dossier de destination de ce profil."
+        );
         next.profiles.retain(|p| p.id != profile.id);
         next.selected = Some(profile.id.clone());
         next.profiles.push(profile);
@@ -31,7 +67,10 @@ impl Engine {
 
     pub fn select_profile(&mut self, id: &str) -> Result<()> {
         self.ready()?;
-        ensure!(self.state.profiles.iter().any(|p| p.id == id), "Profil introuvable.");
+        ensure!(
+            self.state.profiles.iter().any(|p| p.id == id),
+            "Profil introuvable."
+        );
         let mut next = self.state.clone();
         next.selected = Some(id.into());
         self.save(next)
@@ -42,49 +81,105 @@ impl Engine {
         let mut next = self.state.clone();
         // Metadata only: installed files, legacy managed files and backups stay untouched.
         next.profiles.retain(|p| p.id != id);
-        if next.selected.as_deref() == Some(id) { next.selected = next.profiles.first().map(|p| p.id.clone()); }
+        if next.selected.as_deref() == Some(id) {
+            next.selected = next.profiles.first().map(|p| p.id.clone());
+        }
         self.save(next)
     }
 
     pub fn profile_folder(&self, id: &str) -> Result<PathBuf> {
-        let folder = self.state.profiles.iter().find(|p| p.id == id)
-            .and_then(|p| p.folder.as_ref()).context("Choisissez un dossier pour ce profil.")?;
+        let folder = self
+            .state
+            .profiles
+            .iter()
+            .find(|p| p.id == id)
+            .and_then(|p| p.folder.as_ref())
+            .context("Choisissez un dossier pour ce profil.")?;
         paths::root(folder)
     }
 
     pub fn install_direct(&mut self, id: &str, replace: bool) -> Result<ValueResult> {
         self.ready()?;
         let folder = self.profile_folder(id)?;
-        let draft = self.draft.as_ref().context("Déposez à nouveau vos fichiers.")?;
+        let draft = self
+            .draft
+            .as_ref()
+            .context("Déposez à nouveau vos fichiers.")?;
         let installation = format!("folder-{id}");
         let mut seen = BTreeSet::new();
         let mut conflicts = vec![];
         let mut steps = vec![];
         let mut duplicates = 0;
+        let mut fingerprint = Vec::new();
         for file in &draft.candidates {
             let relative = paths::relative(&file.name)?;
-            ensure!(seen.insert(relative.to_lowercase()), "Plusieurs fichiers ciblent {relative}.");
+            ensure!(
+                seen.insert(relative.to_lowercase()),
+                "Plusieurs fichiers ciblent {relative}."
+            );
             let path = paths::target(&folder, &relative)?;
             // Legacy managed destinations must remain recoverable by the previous engine.
             ensure!(!self.state.managed.values().any(|m| self.resolve(&m.destination).is_ok_and(|p| paths::equivalent(&p, &path))), "Ce fichier est géré par un ancien profil : restaurez Vanilla avec la version précédente avant de le remplacer.");
             let before = paths::hash(&path)?;
+            fingerprint.push((path.clone(), before.clone()));
             let after = self.store_file(&file.path)?;
-            if before.as_ref() == Some(&after) { duplicates += 1; continue; }
-            if before.is_some() { conflicts.push(relative.clone()); }
-            if before.is_some() { self.store_file(&path)?; }
-            steps.push(Step { destination: Destination { installation: installation.clone(), relative }, before, after: Some(after) });
+            if before.as_ref() == Some(&after) {
+                duplicates += 1;
+                continue;
+            }
+            if before.is_some() {
+                conflicts.push(relative.clone());
+            }
+            if before.is_some() {
+                self.store_file(&path)?;
+            }
+            steps.push(Step {
+                destination: Destination {
+                    installation: installation.clone(),
+                    relative,
+                },
+                before,
+                after: Some(after),
+            });
+        }
+        if replace {
+            ensure!(self.direct_approval.as_ref() == Some(&fingerprint), "Les fichiers ont changé depuis la confirmation. Annulez puis déposez-les à nouveau.");
         }
         if !replace && !conflicts.is_empty() {
-            return Ok(ValueResult { conflicts, installed: 0, duplicates });
+            self.direct_approval = Some(fingerprint);
+            return Ok(ValueResult {
+                conflicts,
+                installed: 0,
+                duplicates,
+            });
+        }
+        if steps.is_empty() {
+            self.cancel_import();
+            return Ok(ValueResult {
+                conflicts: vec![],
+                installed: 0,
+                duplicates,
+            });
         }
         let mut next = self.state.clone();
         // Internal destination roots let the existing journal recover interrupted direct installs.
         if !next.installations.iter().any(|i| i.id == installation) {
-            next.installations.push(Installation { id: installation.clone(), game: Game::Legacy, root: folder.clone() });
+            next.installations.push(Installation {
+                id: installation.clone(),
+                game: Game::Legacy,
+                root: folder.clone(),
+            });
         }
-        let existing = next.installations.iter_mut().find(|i| i.id == installation).unwrap();
+        let existing = next
+            .installations
+            .iter_mut()
+            .find(|i| i.id == installation)
+            .unwrap();
         if !paths::equivalent(&existing.root, &folder) {
-            ensure!(next.undo.is_empty(), "Annulez la dernière installation avant de changer de destination.");
+            ensure!(
+                next.undo.is_empty(),
+                "Annulez la dernière installation avant de changer de destination."
+            );
             existing.root = folder;
         }
         // Persist roots before the write journal; no destination files have been changed yet.
@@ -93,13 +188,30 @@ impl Engine {
         let installed = steps.len();
         self.execute(steps, next)?;
         self.draft = None;
-        Ok(ValueResult { conflicts: vec![], installed, duplicates })
+        Ok(ValueResult {
+            conflicts: vec![],
+            installed,
+            duplicates,
+        })
     }
 
     pub fn undo_direct(&mut self) -> Result<()> {
         self.ready()?;
-        ensure!(!self.state.undo.is_empty(), "Aucune installation à annuler.");
-        let steps = self.state.undo.iter().rev().map(|s| Step { destination: s.destination.clone(), before: s.after.clone(), after: s.before.clone() }).collect();
+        ensure!(
+            !self.state.undo.is_empty(),
+            "Aucune installation à annuler."
+        );
+        let steps = self
+            .state
+            .undo
+            .iter()
+            .rev()
+            .map(|s| Step {
+                destination: s.destination.clone(),
+                before: s.after.clone(),
+                after: s.before.clone(),
+            })
+            .collect();
         let mut next = self.state.clone();
         next.undo.clear();
         self.execute(steps, next)
@@ -107,4 +219,8 @@ impl Engine {
 }
 
 #[derive(Serialize)]
-pub struct ValueResult { conflicts: Vec<String>, installed: usize, duplicates: usize }
+pub struct ValueResult {
+    conflicts: Vec<String>,
+    installed: usize,
+    duplicates: usize,
+}
