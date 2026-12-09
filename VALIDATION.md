@@ -49,3 +49,7 @@ Refus d’une confirmation après changement de version GTA, annulation conserv�
 ## Navigation 1.1.1
 
 18 tests d’interface vérifient les étapes et leur absence de débordement, la pagination des longues listes et les commandes aux trois tailles 390 × 350, 540 × 460 et 800 × 600. Compilation croisée Windows réussie. Le moteur de la 1.1.0 est conservé. Captures actualisées dans docs/screenshots/v1.1.1.
+
+## Apparence 1.2.0
+
+23 tests d’interface réussis : parcours fichiers, confirmation et annulation, erreurs, pagination et absence de débordement, palettes, persistance après rechargement, conservation du brouillon, réglage des animations et icônes SVG. Les douze palettes sont parcourues à 390 × 350. Compilation croisée Windows réussie. Audits npm/RustSec sans vulnérabilité connue ; les avertissements transitifs de maintenance restent présents. Les 52 tests moteur locaux de la refonte sont conservés (53 sous Windows). Une galerie de 32 captures de démonstration est fournie. Les essais interactifs Windows et les essais en jeu restent à réaliser.

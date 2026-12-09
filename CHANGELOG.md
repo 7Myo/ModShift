@@ -113,3 +113,11 @@
 - Destination, sauvegarde et confirmation dans des étapes dédiées.
 - Détails et textes longs accessibles par pages, sans barre de défilement.
 - 18 tests d’interface, dont contrôles de débordement à 390 × 350, 540 × 460 et 800 × 600.
+
+## 1.2.0 — Paramètres d’apparence
+- Douze palettes avec miniatures du squelette de la fenêtre et sélection persistante.
+- Thème système et préférence d’animations réduites, sans perdre les fichiers en cours.
+- Icônes SVG, logo sans fond et icônes d’application régénérées.
+- Police Inter locale sous OFL et transitions de couleurs sans éclaircissement transitoire.
+- 23 tests d’interface, dont toutes les palettes à 390 × 350 et les vues après application.
+- README et galerie de 32 captures actualisés.

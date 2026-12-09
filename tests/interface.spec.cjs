@@ -479,3 +479,122 @@ test("long file collections use pages instead of hidden content", async ({
   ).toBeVisible();
   await assertNoScroll(page);
 });
+
+test("appearance tiles show only skeletons and preferences persist", async ({
+  page,
+}) => {
+  await boot(page);
+  await page.locator("#settings").click();
+  await page.locator("#appearance-choice").click();
+  await expect(page.locator(".palette-tile")).toHaveCount(6);
+  expect(
+    await page
+      .locator(".palette-tile")
+      .evaluateAll((tiles) => tiles.every((t) => t.textContent.trim() === "")),
+  ).toBe(true);
+  await page.screenshot({ path: "artifacts/appearance-palettes-1.png" });
+  await page.locator("#palette-next").click();
+  await page.getByRole("button", { name: "Violet", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-palette", "violet");
+  await page.screenshot({ path: "artifacts/appearance-palettes-2.png" });
+  await page.reload();
+  await page.waitForFunction(() => window.testDrop);
+  await expect(page.locator("html")).toHaveAttribute("data-palette", "violet");
+  await page.screenshot({ path: "artifacts/palette-violet.png" });
+});
+test("all palettes fit small settings and produce previews", async ({
+  page,
+}) => {
+  await boot(page);
+  await page.setViewportSize({ width: 390, height: 350 });
+  const names = [
+    "Système",
+    "Ivoire",
+    "Blanc",
+    "Noir",
+    "Ardoise",
+    "Bleu",
+    "Sauge",
+    "Rouge",
+    "Violet",
+    "Rose",
+    "Ambre",
+    "Brume",
+  ];
+  for (let i = 0; i < names.length; i++) {
+    await page.locator("#settings").click();
+    await page.locator("#appearance-choice").click();
+    const group = i < 6 ? 0 : 1;
+    if (group === 1 && (await page.locator("#palette-next").isEnabled()))
+      await page.locator("#palette-next").click();
+    if (group === 0 && (await page.locator("#palette-prev").isEnabled()))
+      await page.locator("#palette-prev").click();
+    await page.getByRole("button", { name: names[i], exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: names[i], exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    const bounds = await page
+      .locator("#palette-panel")
+      .evaluate((e) => ({ content: e.scrollHeight, height: e.clientHeight }));
+    expect(bounds.content).toBeLessThanOrEqual(bounds.height + 2);
+    await page.locator("#settings").click();
+    await page.waitForTimeout(360);
+    await page.screenshot({ path: `artifacts/palette-${i}.png` });
+  }
+});
+test("settings preserve a draft and reduced motion preference", async ({
+  page,
+}) => {
+  await boot(page);
+  await newFiles(page);
+  await page.locator("#settings").click();
+  await page.locator("#motion-choice").click();
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+  await page.locator("#settings").click();
+  await expect(page.locator("#source-count")).toHaveText("2 fichiers");
+  await page.reload();
+  await page.waitForFunction(() => window.testDrop);
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+});
+test("brand artwork has no background and controls use vector icons", async ({
+  page,
+}) => {
+  await boot(page);
+  await expect(page.locator("#settings svg use")).toHaveAttribute(
+    "href",
+    "assets/icons.svg#settings",
+  );
+  const svg = await page.request.get(
+    "http://127.0.0.1:3000/assets/modshift.svg",
+  );
+  const xml = await svg.text();
+  expect(xml).not.toContain('fill="#e9eaec"');
+  await expect(page.locator("#browse svg use")).toHaveAttribute(
+    "href",
+    "assets/icons.svg#upload",
+  );
+});
+test("small applied and error views stay inside the window", async ({
+  page,
+}) => {
+  await boot(page);
+  await create(page);
+  await page.locator("#apply-profile").click();
+  await page.locator("#confirm-apply").click();
+  await page.setViewportSize({ width: 390, height: 350 });
+  await page.waitForTimeout(370);
+  const rects = await page.locator(".install-content").evaluate((el) => ({
+    box: el.getBoundingClientRect().toJSON(),
+    children: Array.from(el.children)
+      .filter((e) => e.getBoundingClientRect().height > 0)
+      .map((e) => ({
+        id: e.id,
+        y: e.getBoundingClientRect().y,
+        bottom: e.getBoundingClientRect().bottom,
+      })),
+  }));
+  for (const item of rects.children) {
+    expect(item.y).toBeGreaterThanOrEqual(rects.box.y);
+    expect(item.bottom).toBeLessThanOrEqual(rects.box.bottom + 1);
+  }
+});

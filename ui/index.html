@@ -21,13 +21,21 @@
         >
           Mettre à jour
         </button></span
-      ><button
-        id="github"
-        aria-label="GitHub de 7Myo, ouvrir dans le navigateur"
-        title="GitHub de 7Myo"
       >
-        <img src="assets/github-mark.svg" width="17" height="17" alt="" />
-      </button>
+      <div class="header-actions">
+        <button
+          id="settings"
+          aria-label="Paramètres"
+          title="Paramètres"
+        ></button
+        ><button
+          id="github"
+          aria-label="GitHub de 7Myo, ouvrir dans le navigateur"
+          title="GitHub de 7Myo"
+        >
+          <img src="assets/github-mark.svg" width="17" height="17" alt="" />
+        </button>
+      </div>
     </header>
     <main id="app">
       <section id="profiles-panel" class="glass">
@@ -116,6 +124,39 @@
               ><button id="backup-current" class="primary">Sauvegarder</button>
             </div>
           </div>
+          <div id="settings-panel" hidden>
+            <button id="appearance-choice" class="setting-row">
+              <span>Apparence</span
+              ><span id="appearance-name" class="muted"></span></button
+            ><button
+              id="motion-choice"
+              class="setting-row"
+              aria-pressed="false"
+            >
+              <span>Animations réduites</span
+              ><span id="motion-state" class="muted"></span>
+            </button>
+            <p class="muted settings-note">
+              La réduction des animations du système est toujours respectée.
+            </p>
+          </div>
+          <div id="palette-panel" hidden>
+            <p id="palette-current" class="muted"></p>
+            <div id="palette-grid"></div>
+            <div class="page-nav">
+              <button
+                id="palette-prev"
+                class="quiet"
+                aria-label="Palettes précédentes"
+              ></button
+              ><span id="palette-page"></span
+              ><button
+                id="palette-next"
+                class="quiet"
+                aria-label="Palettes suivantes"
+              ></button>
+            </div>
+          </div>
           <div id="file-inspector" hidden>
             <p id="inspector-label" class="step-label"></p>
             <p id="inspector-value"></p>
@@ -195,6 +236,7 @@
     <footer role="status" aria-live="polite" hidden>
       <span id="status"></span>
     </footer>
+    <script src="appearance.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

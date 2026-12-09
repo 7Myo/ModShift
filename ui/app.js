@@ -79,6 +79,7 @@ function paginate(container, items, makeRow, key, rowHeight = 38) {
     nav.append(prev, label, next);
     container.append(nav);
   }
+  decorateIcons();
 }
 function showInspector(
   fields,
@@ -163,10 +164,128 @@ function renderChanges() {
     32,
   );
 }
+let palettePage = 0,
+  settingsReturn = { name: "list", title: "Mes profils", managed: false };
+const appearance = window.modshiftAppearance;
+function decorateIcons() {
+  const map = {
+    settings: "settings",
+    "tools-back": "chevron-left",
+    "new-profile": "plus",
+    "add-files": "plus",
+    browse: "upload",
+    "apply-profile": "check",
+    "edit-profile": "edit",
+    "delete-profile": "trash",
+    undo: "undo",
+    recover: "refresh",
+    "app-update": "refresh",
+    "continue-files": "chevron-right",
+    "continue-target": "chevron-right",
+    "back-sources": "chevron-left",
+    "back-files": "chevron-left",
+    "back-backup": "chevron-left",
+    "confirm-apply": "check",
+    "confirm-delete": "trash",
+    "backup-current": "plus",
+  };
+  for (const [id, name] of Object.entries(map)) {
+    const button = $("#" + id);
+    if (!button || button.querySelector("svg")) continue;
+    const text = button.textContent
+      .trim()
+      .replace(/^[＋↶‹←]\s*/, "")
+      .replace(/\s*→$/, "");
+    button.replaceChildren(
+      appearance.icon(name),
+      document.createTextNode(text),
+    );
+  }
+  document.querySelectorAll(".page-nav button").forEach((button) => {
+    if (button.querySelector("svg")) return;
+    const left = (button.getAttribute("aria-label") || "")
+      .toLowerCase()
+      .includes("préc");
+    button.replaceChildren(
+      appearance.icon(left ? "chevron-left" : "chevron-right"),
+    );
+  });
+  document.querySelectorAll(".symbol,.hero-icon").forEach((el) => {
+    if (!el.querySelector("svg"))
+      el.replaceChildren(
+        appearance.icon(el.classList.contains("folder") ? "folder" : "upload"),
+      );
+  });
+  document.querySelectorAll(".row-arrow").forEach((el) => {
+    if (!el.querySelector("svg"))
+      el.replaceChildren(
+        appearance.icon(el.textContent === "✓" ? "check" : "chevron-right"),
+      );
+  });
+  document.querySelectorAll(".source-row button").forEach((button) => {
+    if (!button.querySelector("svg"))
+      button.replaceChildren(appearance.icon("close"));
+  });
+  document.querySelectorAll(".file-row").forEach((button) => {
+    if (!button.querySelector("svg"))
+      button.append(appearance.icon("chevron-right"));
+  });
+}
+function renderSettings() {
+  $("#appearance-name").textContent = appearance.current().name;
+  $("#motion-state").textContent = appearance.motion() ? "Activées" : "Système";
+  $("#motion-choice").setAttribute("aria-pressed", String(appearance.motion()));
+  decorateIcons();
+}
+function renderPalettes() {
+  const grid = $("#palette-grid");
+  grid.replaceChildren();
+  const palette = appearance.current();
+  $("#palette-current").textContent = "Palette · " + palette.name;
+  for (const item of appearance.palettes.slice(
+    palettePage * 6,
+    palettePage * 6 + 6,
+  )) {
+    const tile = document.createElement("button");
+    tile.className = "palette-tile";
+    tile.dataset.palette = item.id;
+    tile.title = item.name;
+    tile.setAttribute("aria-label", item.name);
+    tile.setAttribute("aria-pressed", String(item.id === palette.id));
+    const skeleton = document.createElement("span");
+    skeleton.className = "palette-skeleton";
+    skeleton.setAttribute("aria-hidden", "true");
+    for (const part of ["header", "capsule", "panel"]) {
+      const shape = document.createElement("span");
+      shape.className = "skeleton-" + part;
+      skeleton.append(shape);
+    }
+    tile.append(skeleton);
+    tile.onclick = () => {
+      appearance.setPalette(item.id);
+      renderPalettes();
+      renderSettings();
+    };
+    grid.append(tile);
+  }
+  $("#palette-page").textContent =
+    palettePage + 1 + " / " + Math.ceil(appearance.palettes.length / 6);
+  $("#palette-prev").dataset.unavailable = palettePage === 0 ? "true" : "false";
+  $("#palette-next").dataset.unavailable =
+    (palettePage + 1) * 6 >= appearance.palettes.length ? "true" : "false";
+  controls();
+  decorateIcons();
+}
+function returnFromSettings() {
+  view(settingsReturn.name, settingsReturn.title);
+  manage(settingsReturn.managed);
+  refreshPages();
+}
 function status(text, error = false) {
   $("#status").textContent = text;
   $("footer").hidden = !text;
   document.body.classList.toggle("error", error);
+  if (!error) $("#error-details").hidden = true;
 }
 function manage(value) {
   $("#app").classList.toggle("manage", value);
@@ -188,6 +307,7 @@ function controls() {
   $("#continue-files").disabled = busy || !candidates.length || state?.pending;
   $("#continue-target").disabled =
     busy || !$("#target-game").value || state?.pending;
+  decorateIcons();
 }
 async function run(task) {
   if (busy) return;
@@ -228,6 +348,8 @@ function view(name, title) {
     ["backup-step", "backup"],
     ["file-inspector", "inspect"],
     ["restore-preview", "apply"],
+    ["settings-panel", "settings"],
+    ["palette-panel", "palettes"],
   ])
     $("#" + id).hidden = name !== key;
   $("#new-profile").hidden = name !== "list";
@@ -613,6 +735,15 @@ async function backToList() {
   view("list", "Mes profils");
 }
 async function navigateBack() {
+  if (lastView === "settings") {
+    returnFromSettings();
+    return;
+  }
+  if (lastView === "palettes") {
+    view("settings", "Paramètres");
+    renderSettings();
+    return;
+  }
   if (lastView === "inspect") {
     view(
       inspectReturn,
@@ -642,6 +773,39 @@ async function navigateBack() {
   }
   await backToList();
 }
+$("#settings").onclick = () => {
+  if (lastView === "settings" || lastView === "palettes") {
+    returnFromSettings();
+    return;
+  }
+  settingsReturn = {
+    name: lastView,
+    title: $("#panel-title").textContent,
+    managed: $("#app").classList.contains("manage"),
+  };
+  view("settings", "Paramètres");
+  manage(true);
+  renderSettings();
+};
+$("#appearance-choice").onclick = () => {
+  view("palettes", "Apparence");
+  palettePage = Math.floor(
+    appearance.palettes.findIndex((p) => p.id === appearance.current().id) / 6,
+  );
+  renderPalettes();
+};
+$("#motion-choice").onclick = () => {
+  appearance.toggleMotion();
+  renderSettings();
+};
+$("#palette-prev").onclick = () => {
+  if (palettePage > 0) palettePage--;
+  renderPalettes();
+};
+$("#palette-next").onclick = () => {
+  if ((palettePage + 1) * 6 < appearance.palettes.length) palettePage++;
+  renderPalettes();
+};
 $("#tools-back").onclick = () => run(navigateBack);
 $("#show-error").onclick = () =>
   showInspector([["Erreur", errorMessage]], lastView, "Détails de l’erreur");

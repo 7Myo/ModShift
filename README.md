@@ -1,12 +1,12 @@
-# ModShift 1.1.1
+# ModShift 1.2.0
 
 Une fenêtre, deux panneaux. Créez des packs de fichiers, puis appliquez-les à votre jeu.
 
-**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.1.1/ModShift_1.1.1_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.1.1) · [GitHub de 7Myo](https://github.com/7Myo)
+**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.2.0/ModShift_1.2.0_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.2.0) · [GitHub de 7Myo](https://github.com/7Myo)
 
-![Profils](docs/screenshots/v1.1.1/dark-details.png)
+![Profils](docs/screenshots/v1.2.0/dark-details.png)
 
-[Galerie de captures actualisées](docs/screenshots/v1.1.1/README.md).
+[Galerie de captures actualisées](docs/screenshots/v1.2.0/README.md).
 
 ## Créer un profil
 
@@ -52,7 +52,7 @@ Profils et sauvegardes persistent dans `%LOCALAPPDATA%/org.modshift.desktop`. Il
 
 Les limites d’import sont de 100 sources, 6 000 fichiers, 4 Gio au total et 2 Gio par fichier. Les chemins, archives, liens et empreintes sont contrôlés. Les sauvegardes ne sont pas purgées automatiquement.
 
-52 tests moteur locaux et 18 tests d’interface couvrent le parcours actuel ; Windows ajoute le test de fichier verrouillé. Les anciens scénarios de sécurité et de restauration restent dans la suite moteur. Les tests utilisent des fichiers synthétiques sur disque, pas les fichiers propriétaires des jeux. Les captures utilisent l’interface locale avec un adaptateur IPC de test. [Validation et limites](VALIDATION.md).
+52 tests moteur locaux et 23 tests d’interface couvrent le parcours actuel ; Windows ajoute le test de fichier verrouillé. Les anciens scénarios de sécurité et de restauration restent dans la suite moteur. Les tests utilisent des fichiers synthétiques sur disque, pas les fichiers propriétaires des jeux. Les captures utilisent l’interface locale avec un adaptateur IPC de test. [Validation et limites](VALIDATION.md).
 
 ## Développement
 
@@ -71,3 +71,15 @@ Open source sous [licence MIT](LICENSE). Cette licence ne couvre pas les fichier
 ## Navigation sans défilement
 
 Les panneaux ne défilent pas. Les longues listes utilisent les boutons précédent/suivant et adaptent le nombre de lignes à la fenêtre. Un fichier ouvre ses informations dans une vue dédiée ; les longs chemins et messages restent accessibles par pages. Les étapes Fichiers, Destination, Nom et Confirmation gardent leurs boutons visibles. La fenêtre reste redimensionnable, avec un minimum de 390 × 350 pixels logiques.
+
+## Apparence et paramètres
+
+Le bouton à roue dentée en haut à droite ouvre **Paramètres**. **Apparence** propose douze choix : Système, Ivoire, Blanc, Noir, Ardoise, Bleu, Sauge, Rouge, Violet, Rose, Ambre et Brume. Chaque carré montre le squelette de la fenêtre dans ses couleurs, sans texte dans l’aperçu. Le nom est accessible au survol et aux lecteurs d’écran ; la palette choisie est indiquée au-dessus de la grille.
+
+La sélection s’applique immédiatement et reste enregistrée après redémarrage. Le mode **Système** suit les changements clair/sombre de Windows. **Animations réduites** conserve votre préférence ; le réglage de réduction des animations du système reste toujours respecté. Ouvrir puis fermer les paramètres conserve les fichiers d’un profil en cours de création.
+
+La police Inter est embarquée localement sous [licence OFL](ui/assets/fonts/OFL.txt), sans requête vers un service de polices. Les icônes de commande sont des SVG cohérents. Le logo garde ses deux formes sur fond transparent, y compris les ressources d’icône générées pour l’application.
+
+![Miniatures de palettes](docs/screenshots/v1.2.0/appearance-palettes-1.png)
+
+![Palettes colorées](docs/screenshots/v1.2.0/appearance-palettes-2.png)
