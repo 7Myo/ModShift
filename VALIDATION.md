@@ -1,25 +1,33 @@
-# Validation de ModShift 0.9.0
+# Validation de ModShift 0.9.6
 
-Date : 9 décembre 2026. Environnement de développement : Debian 13, Node 24, Rust stable 1.100.1.
+Date : 9 décembre 2026. Cloud de développement : Debian 13, Node.js 24 et Rust stable 1.100.1.
 
-## Résultats locaux
+## Contrôles effectués
 
-- `cargo test -p modshift-engine --locked` : 19 tests réussis. Écritures réelles, ZIP, collisions, confirmations périmées, annulation et persistance, anciens catalogues, protections des chemins et récupération après arrêt de processus.
-- `cargo check -p modshift --target x86_64-pc-windows-gnu --locked` : réussi. Les ressources Windows ont été compilées par GNU windres (outil extrait dans un dossier utilisateur), avec GCC comme préprocesseur. Il s’agit d’une vérification de compilation, pas d’une exécution Windows ni d’une édition de liens de l’application complète.
-- `npm test` : 7 tests réussis sous Chromium avec adaptateur IPC de présentation ; les appels disque réels sont testés séparément dans Rust. Captures dans `artifacts/` (ignorées par Git, conservées comme artefact du workflow Interface).
-- Inspection visuelle des deux panneaux en thèmes clair et sombre à 540 × 376 pixels de contenu (la fenêtre native ajoute sa barre de titre). Vérification complémentaire à 390 × 306. Les états de conflit et d’erreur font aussi l’objet de captures.
-- `node --check ui/app.js` et formatage Rust.
+- 31 tests moteur locaux couvrent les transactions réelles, ZIP, collisions, confirmations périmées, annulation persistante, changement de dossier, anciens catalogues, journal incohérent, sauvegarde manquante et récupération après arrêt d’un processus. Windows ajoute un scénario de fichier verrouillé.
+- Les six tests `matrix_*` exécutent 18 scénarios sur des arborescences FiveM, GTA V Legacy et Enhanced, pour les tracers, bloodfx, armes, sons, graphismes et textures. Voir [le protocole et les résultats](docs/MOD-SCENARIOS-0.9.4.md).
+- 12 tests Playwright couvrent la présentation : création et erreurs de profil, sélection, partage des dimensions, dépôt simulé, conflits, annulation, récupération, texte non interprété en HTML, réduction des animations et bouton GitHub officiel.
+- Le contrôle croisé `cargo check -p modshift --target x86_64-pc-windows-gnu --locked` vérifie le shell desktop. Les ressources Windows sont compilées par windres avec GCC comme préprocesseur. Il ne s’agit pas d’une exécution Windows.
+- Les captures d’installation, profils, création, conflit et erreur ont été prises après stabilisation des états et inspectées. Les captures du README correspondent à la même interface que la version 0.9.6, avec des profils de démonstration et un adaptateur IPC exclusivement réservé aux tests.
+- La revue et l’audit internes ont corrigé les problèmes décrits dans [REVIEW-0.9.1.md](docs/security/REVIEW-0.9.1.md) et [AUDIT-0.9.2.md](docs/security/AUDIT-0.9.2.md). Les relevés npm/Rust après correction ne signalent pas de vulnérabilité connue. Quatre avertissements de maintenance transitifs restent présents.
+- Les versions 0.9.1 à 0.9.6 font chacune l’objet d’un commit distinct et sont poussées dans main. La CI Windows et la CI d’interface sont déclenchées sur ces commits.
+- Le contrôle des commentaires porte sur les sources Rust, JavaScript, Python, HTML, CSS, SVG et les workflows, hors dépendances et fichiers générés. Les commentaires source ont été retirés. Les descriptions d’audit, licences et explications restent dans les documents Markdown.
 
-## Windows et distribution
+## Distribution
 
-La pull request déclenche le workflow Windows qui exécute les tests moteur puis `npm run build -- --ci` pour produire l’installateur NSIS. Consulter les résultats et les artefacts du workflow depuis la [pull request](https://github.com/7Myo/ModShift/pull/1).
+Le [workflow Windows](https://github.com/7Myo/ModShift/actions/workflows/windows.yml) exécute les tests moteur puis compile l’application et l’installateur NSIS. La [release 0.9.6](https://github.com/7Myo/ModShift/releases/tag/v0.9.6) reçoit l’installateur du build réussi, après vérification de l’identité du code et de son attestation, ainsi que son empreinte SHA-256.
 
-L’exécution graphique native n’a pas été effectuée dans ce cloud Linux. Restent à vérifier manuellement sur Windows :
+## Essais qui restent à faire
 
-- première installation et désinstallation NSIS, démarrage avec WebView2 ;
+Aucune exécution graphique native ni aucun jeu n’a été lancé dans ce cloud Linux. Il reste à vérifier sur une machine Windows :
+
+- installation et désinstallation NSIS, démarrage avec WebView2 ;
 - dépôt depuis l’Explorateur et sélecteurs natifs ;
 - Mica Windows 11, repli sur Windows 10 et transparence désactivée ;
-- réduction, fermeture, redimensionnement, changement du thème système et mise à l’échelle ;
-- fluidité et consommation mémoire avec les fichiers d’un utilisateur réel.
+- réduction, fermeture, redimensionnement, changement du thème et mise à l’échelle ;
+- fluidité et mémoire avec de vrais packs ;
+- chargement des mods dans FiveM et GTA V avec les chargeurs et configurations nécessaires.
 
-Aucune signature Authenticode n’est configurée. L’attestation du workflow, lorsqu’elle réussit, ne remplace pas une signature de l’exécutable.
+Les fixtures RPF et arborescences de jeu sont synthétiques. Elles démontrent l’intégrité des opérations disque, pas le rendu en jeu, la validité d’un pack propriétaire ou son autorisation par un serveur.
+
+Aucune signature Authenticode n’est configurée. L’attestation GitHub Actions ne remplace pas cette signature.

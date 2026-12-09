@@ -54,3 +54,10 @@
 - Logo officiel mark-github-16 de primer/octicons, tracé inchangé et licence conservée.
 - Focus du formulaire ajusté et duplication respectant les caractères Unicode.
 - 12 tests d’interface réussis, contrôle de compilation Windows réussi, cinq captures renouvelées et inspectées.
+
+## 0.9.6 — Documentation et livraison
+- README réécrit autour des actions utilisateur, avec captures actualisées et formats pris en charge.
+- Limites des scénarios synthétiques, données conservées, restauration legacy et sécurité expliquées clairement.
+- Versions alignées, vérification des commentaires source, rapports de validation et liens locaux contrôlés.
+- 31 tests moteur locaux et 12 tests d’interface réussis ; compilation de contrôle Windows et audit des dépendances réussis.
+- Publication de l’installateur avec contrôle d’attestation et empreinte SHA-256.

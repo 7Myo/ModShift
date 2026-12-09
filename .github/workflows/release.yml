@@ -5,16 +5,15 @@ on:
       tag:
         description: Existing release tag
         required: true
-        default: v0.9.0
         type: string
       run_id:
         description: Successful Windows workflow run containing the installer
         required: true
-        default: '48297934470'
         type: string
 permissions:
   contents: write
   actions: read
+  attestations: read
 jobs:
   publish:
     runs-on: ubuntu-latest

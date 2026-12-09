@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 version = sys.argv[1]
-assert re.fullmatch(r'0\.9\.[1-6]', version)
+assert re.fullmatch(r'\d+\.\d+\.\d+', version)
 for name in ['package.json', 'package-lock.json', 'src-tauri/tauri.conf.json']:
     path = Path(name)
     data = json.loads(path.read_text())
