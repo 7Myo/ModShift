@@ -1,0 +1,11 @@
+# Profils — contrat de la version 0.9.9
+
+Un profil de jeu contient une référence Vanilla et ses différences sauvegardées. Une nouvelle configuration commence avec une différence vide ; elle ne capture pas le pack présent. L’action **Mettre à jour** complète explicitement la configuration sélectionnée. L’activation calcule les ajouts, remplacements et retraits avant toute écriture, sauvegarde l’état précédent et refuse un aperçu si les fichiers ou la version GTA ont changé.
+
+La référence est une copie propre distincte de la même édition et version, fournie par l’utilisateur. ModShift ne distribue pas les originaux propriétaires et ne certifie pas qu’un dossier fourni est réellement neuf. Il compare le marqueur GTA et les empreintes des fichiers. FiveM ne dispose pas ici d’une attestation universelle de version. Les aides officielles sont décrites dans [la recherche Vanilla](VANILLA-RESEARCH-0.9.8.md).
+
+Sans référence, la sauvegarde actuelle reste d’origine inconnue. Son inventaire exclut sauvegardes personnelles, réglages, exécutables et caches ; il peut être volumineux. Avec référence, les différences de fichiers inventoriés sont sauvegardées. Les emplacements de mods connus et les ajouts suivis par ModShift sont retirés lors du changement de configuration si le profil cible ne les contient pas. Les fichiers inconnus hors de ce périmètre restent préservés pour éviter les suppressions abusives. Ce mécanisme ne remplace pas une réparation complète du jeu par son launcher.
+
+Les anciens profils de dossier restent utilisables. Leur historique antérieur à l’inventaire ne peut pas être reconstitué par profil : aucune comparaison Vanilla n’est inventée. Les nouvelles opérations enregistrent leur inventaire. Supprimer un profil ne supprime pas ses fichiers et les sauvegardes ne sont pas purgées automatiquement.
+
+Le détail d’un fichier indique nom, chemin relatif et absolu, état, format et ressources déclarées. Un manifeste RPF validé fournit des chemins cibles ; leur interprétation comme tracer, sang ou arme reste probable. Le nom externe d’une archive opaque ne prouve aucun effet. Aucun fichier n’est exécuté pour l’identifier. Le rendu et la compatibilité en jeu restent à vérifier sur Windows avec de vrais packs.

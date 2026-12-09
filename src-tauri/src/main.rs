@@ -11,6 +11,9 @@ use tauri_plugin_opener::OpenerExt;
 #[serde(tag = "action", rename_all = "snake_case")]
 enum Request {
     Snapshot,
+    ProfileDetails {
+        id: String,
+    },
     FolderBase {
         folder: PathBuf,
     },
@@ -50,6 +53,8 @@ enum Request {
     InstallDirect {
         id: String,
         replace: bool,
+        #[serde(default)]
+        updating: bool,
     },
     UndoDirect,
     PreviewImport {
@@ -63,6 +68,9 @@ enum Request {
 fn dispatch(engine: &mut Engine, request: Request) -> anyhow::Result<Value> {
     match request {
         Request::Snapshot => {}
+        Request::ProfileDetails { id } => {
+            return Ok(serde_json::to_value(engine.profile_details(&id)?)?)
+        }
         Request::FolderBase { folder } => {
             return Ok(
                 json!({"base":engine.discover_folder_base(&folder)?,"state":engine.snapshot()}),
@@ -87,12 +95,27 @@ fn dispatch(engine: &mut Engine, request: Request) -> anyhow::Result<Value> {
             name,
             folder,
             duplicate,
-        } => engine.edit_profile(id.as_deref(), &name, folder.as_deref(), duplicate)?,
+        } => {
+            if id.is_none() && !duplicate {
+                engine.create_desktop_profile(
+                    &name,
+                    folder
+                        .as_deref()
+                        .ok_or_else(|| anyhow::anyhow!("Choisissez un dossier."))?,
+                )?;
+            } else {
+                engine.edit_profile(id.as_deref(), &name, folder.as_deref(), duplicate)?;
+            }
+        }
         Request::SelectProfile { id } => engine.select_profile(&id)?,
         Request::DeleteProfile { id } => engine.delete_profile(&id)?,
-        Request::InstallDirect { id, replace } => {
+        Request::InstallDirect {
+            id,
+            replace,
+            updating,
+        } => {
             return Ok(
-                json!({"result": engine.install_direct(&id, replace)?, "state": engine.snapshot()}),
+                json!({"result": engine.install_desktop(&id, replace, updating)?, "state": engine.snapshot()}),
             )
         }
         Request::UndoDirect => engine.undo_direct()?,

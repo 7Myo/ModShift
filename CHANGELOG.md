@@ -76,3 +76,12 @@
 - Proposition de sauvegarde dans la création de profil et liens fixes vers les aides officielles.
 - Contrôle de version GTA V répété avant restauration ; catalogue borné aussi à l’enregistrement.
 - Boutons Vanilla réorganisés et aide repliable ; 37 tests moteur et 16 tests d’interface réussis.
+
+## 0.9.9 — Profils depuis Vanilla et inventaire
+- Nouveaux profils de jeu construits depuis une référence Vanilla, sans héritage du pack actif.
+- Ajout à une configuration uniquement depuis l’action explicite Mettre à jour.
+- Activation transactionnelle avec aperçu, sauvegarde préalable et annulation persistante.
+- Inventaire recherchable : ajouts, modifications, retraits, chemins, format, rôle probable et preuves.
+- Boutons et liste de profils simplifiés, détails repliables, thèmes et dimensions compactes vérifiés.
+- Contrôle de version des sauvegardes GTA et normalisation des chemins Windows sans collisions ambiguës.
+- 42 tests moteur locaux et 19 tests d’interface ; Windows ajoute le test de fichier verrouillé.

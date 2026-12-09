@@ -1106,3 +1106,147 @@ fn a_game_update_blocks_old_vanilla_references_before_restore() -> Result<()> {
     assert!(f.engine.state.journal.is_none());
     Ok(())
 }
+
+#[test]
+fn new_mod_profiles_start_from_vanilla_and_updates_are_explicit() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let (base, reference) = base_fixture(&mut f)?;
+    assert!(f
+        .engine
+        .create_mod_profile("Sans référence", &base)
+        .is_err());
+    f.engine.set_base_reference(&base, &reference)?;
+    let first = f.engine.create_mod_profile("Pack A", &base)?;
+    assert!(f.engine.state.saved[&first].files.is_empty());
+    let a = f.temp.path().join("a.rpf");
+    fs::write(&a, synthetic_rpf("A"))?;
+    f.engine.preview_import(&[a])?;
+    let preview = serde_json::to_value(f.engine.install_desktop(&first, false, false)?)?;
+    assert!(!preview["conflicts"].as_array().unwrap().is_empty());
+    assert_eq!(
+        fs::read(f.legacy.join("common.rpf"))?,
+        b"modded before ModShift"
+    );
+    f.engine.install_desktop(&first, true, false)?;
+    assert_eq!(fs::read(f.legacy.join("common.rpf"))?, b"original vanilla");
+    assert!(!f.legacy.join("mods/pack.rpf").exists());
+    assert!(f.legacy.join("a.rpf").exists());
+    let second = f.engine.create_mod_profile("Pack B", &base)?;
+    let b = f.temp.path().join("b.rpf");
+    fs::write(&b, synthetic_rpf("B"))?;
+    f.engine.preview_import(&[b])?;
+    f.engine.install_desktop(&second, false, false)?;
+    f.engine.install_desktop(&second, true, false)?;
+    assert!(!f.legacy.join("a.rpf").exists());
+    assert!(f.legacy.join("b.rpf").exists());
+    assert_eq!(f.engine.state.saved[&first].files.len(), 1);
+    assert_eq!(f.engine.state.saved[&second].files.len(), 1);
+    let restore = f.engine.preview_configuration(&first)?;
+    f.engine.commit_configuration(&restore.token)?;
+    assert!(f.legacy.join("a.rpf").exists());
+    assert!(!f.legacy.join("b.rpf").exists());
+    let update = f.temp.path().join("c.ytd");
+    fs::write(&update, b"new texture")?;
+    f.engine.preview_import(&[update])?;
+    assert!(f.engine.install_desktop(&first, false, false).is_err());
+    f.engine.install_desktop(&first, false, true)?;
+    assert!(f.legacy.join("a.rpf").exists());
+    assert!(f.legacy.join("c.ytd").exists());
+    assert_eq!(f.engine.state.saved[&first].files.len(), 2);
+    assert_eq!(f.engine.state.saved[&second].files.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn profile_inventory_uses_manifest_evidence_and_does_not_invent_effects_from_archive_names(
+) -> Result<()> {
+    let mut f = Fixture::new()?;
+    let clean = f.temp.path().join("reference/FiveM.app");
+    fs::create_dir_all(clean.join("citizen"))?;
+    fs::write(clean.join("CitizenFX.ini"), b"[Game]")?;
+    fs::write(clean.join("citizen/base.dat"), b"base")?;
+    let base = f.engine.discover_folder_base(&f.fivem)?.unwrap();
+    f.engine.set_base_reference(&base, &clean)?;
+    let profile = f.engine.create_mod_profile("Tracers", &base)?;
+    let pack = f.temp.path().join("neutral-name.rpf");
+    write_fivem(&pack, "first", "Example", "tracerfx.ytd")?;
+    f.engine.preview_import(&[pack])?;
+    f.engine.install_desktop(&profile, false, false)?;
+    let details = serde_json::to_value(f.engine.profile_details(&profile)?)?;
+    assert_eq!(details["files"].as_array().unwrap().len(), 1);
+    assert_eq!(details["files"][0]["relative"], "mods/neutral-name.rpf");
+    assert!(details["files"][0]["effect"]
+        .as_str()
+        .unwrap()
+        .contains("projectiles"));
+    assert!(details["files"][0]["evidence"]
+        .as_str()
+        .unwrap()
+        .contains("assembly.xml"));
+    assert!(details["files"][0]["confidence"]
+        .as_str()
+        .unwrap()
+        .contains("Probable"));
+    let generic = f.temp.path().join("generic");
+    fs::create_dir(&generic)?;
+    f.engine
+        .edit_profile(None, "Dossier", Some(&generic), false)?;
+    let id = f.engine.state.selected.clone().unwrap();
+    let ambiguous = f.temp.path().join("bloodfx.rpf");
+    fs::write(&ambiguous, synthetic_rpf("unknown"))?;
+    f.engine.preview_import(&[ambiguous])?;
+    f.engine.install_desktop(&id, false, false)?;
+    let details = serde_json::to_value(f.engine.profile_details(&id)?)?;
+    assert_eq!(details["files"][0]["effect"], "Effet non identifié");
+    assert!(details["files"][0]["absolute"]
+        .as_str()
+        .unwrap()
+        .contains("bloodfx.rpf"));
+    Ok(())
+}
+
+#[test]
+fn cancelling_a_profile_import_invalidates_its_restore_plan() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let (base, reference) = base_fixture(&mut f)?;
+    f.engine.set_base_reference(&base, &reference)?;
+    let profile = f.engine.create_mod_profile("Cancelled", &base)?;
+    let pack = f.temp.path().join("new.ytd");
+    fs::write(&pack, b"texture")?;
+    f.engine.preview_import(&[pack])?;
+    f.engine.install_desktop(&profile, false, false)?;
+    f.engine.cancel_import();
+    assert!(f.engine.install_desktop(&profile, true, false).is_err());
+    assert_eq!(
+        fs::read(f.legacy.join("common.rpf"))?,
+        b"modded before ModShift"
+    );
+    Ok(())
+}
+
+#[test]
+fn saved_unknown_snapshot_rejects_a_different_game_version() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let (base, _) = base_fixture(&mut f)?;
+    let saved = f.engine.capture_installation(&base, "Ma version")?;
+    fs::write(f.legacy.join("GTA5.exe"), b"new game version")?;
+    assert!(f.engine.preview_configuration(&saved).is_err());
+    assert!(f.engine.state.journal.is_none());
+    Ok(())
+}
+
+#[test]
+fn windows_manifest_normalization_rejects_ambiguous_names() -> Result<()> {
+    assert!(normalize_manifest(BTreeMap::from([
+        ("Mods/Test.ytd".into(), "a".into()),
+        ("mods/test.ytd".into(), "b".into()),
+    ]))
+    .is_err());
+    let normalized = normalize_manifest(BTreeMap::from([
+        ("Mods/Test.ytd".into(), "a".into()),
+        ("mods/test.ytd".into(), "a".into()),
+    ]))?;
+    assert_eq!(normalized.len(), 1);
+    assert_eq!(normalized["mods/test.ytd"], "a");
+    Ok(())
+}

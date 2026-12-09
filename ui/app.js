@@ -7,6 +7,9 @@ let state,
   folder = null,
   timer,
   conflictProfile = null;
+let updateProfile = null,
+  pendingSources = null,
+  inventoryFiles = [];
 let detectedBase = null,
   detectedInfo = null;
 let detailProfile = null,
@@ -25,7 +28,9 @@ const manage = (value) => {
   $(".profile-content").inert = !value;
   $(".install-content").inert = value;
   $("#profile-toggle").inert = value;
+  $("#profile-toggle").setAttribute("aria-hidden", String(value));
   $("#install-toggle").inert = !value;
+  $("#install-toggle").setAttribute("aria-hidden", String(!value));
 };
 function status(text, error = false) {
   $("#status").textContent = text;
@@ -41,12 +46,18 @@ function reset() {
   if (active()?.kind === "base" || active()?.kind === "saved") {
     $("#drop-title").textContent = active().name;
     $("#drop-subtitle").textContent =
-      "Configuration protégée. Gérez-la depuis Mes profils.";
-    $("#browse").textContent = "Voir le profil";
+      "Créez un profil depuis Vanilla ou choisissez une configuration.";
+    $("#browse").textContent = "Créer un profil";
   } else if (!active()?.folder) {
     $("#drop-title").textContent = "Choisissez votre dossier";
     $("#drop-subtitle").textContent =
       "Créez un profil pour installer vos fichiers.";
+  }
+  if (updateProfile === active()?.id) {
+    $("#drop-title").textContent = "Mettre à jour le profil";
+    $("#drop-subtitle").textContent =
+      "Les nouveaux fichiers compléteront cette configuration.";
+    $("#browse").textContent = "Choisir des fichiers";
   }
 }
 function render() {
@@ -63,49 +74,78 @@ function render() {
     $("#undo").hidden = true;
     status("Récupération nécessaire", true);
   }
-  $("#profile-list").replaceChildren();
-  for (const profile of state.profiles) {
-    const row = document.createElement("div");
-    row.className = "profile-row";
-    const select = document.createElement("button");
-    select.className = "profile-select";
-    select.innerHTML =
-      '<span class="folder symbol"></span><span class="profile-label"></span><span class="check"></span>';
-    select.querySelector(".profile-label").textContent = profile.name;
-    select.querySelector(".check").textContent =
-      state.selected === profile.id ? "✓" : "";
-    select.title =
-      profile.folder || "Choisir un dossier pour cet ancien profil";
-    select.onclick = () =>
-      run(async () => {
-        state = await api("select_profile", { id: profile.id });
-        closeForm();
-        if (profile.kind === "base" || profile.kind === "saved")
-          await profileTools(profile);
-        else if (!profile.folder) form(profile);
-        else {
-          manage(false);
-          reset();
-          status("Prêt à installer");
-        }
-      });
-    const more = document.createElement("button");
-    more.className = "profile-more";
-    more.textContent = "···";
-    more.setAttribute("aria-label", "Modifier " + profile.name);
-    more.onclick = (e) => menu(profile, e.clientX, e.clientY);
-    row.oncontextmenu = (e) => {
-      e.preventDefault();
-      menu(profile, e.clientX, e.clientY);
-    };
-    row.append(select, more);
-    $("#profile-list").append(row);
+  const list = $("#profile-list");
+  list.replaceChildren();
+  for (const [label, profiles] of [
+    ["Vanilla", state.profiles.filter((p) => p.kind === "base")],
+    ["Configurations", state.profiles.filter((p) => p.kind !== "base")],
+  ]) {
+    if (!profiles.length) continue;
+    if (state.profiles.some((p) => p.kind === "base")) {
+      const title = document.createElement("div");
+      title.className = "profile-group";
+      title.textContent = label;
+      list.append(title);
+    }
+    for (const profile of profiles) {
+      const row = document.createElement("div");
+      row.className = "profile-row";
+      const select = document.createElement("button");
+      select.className = "profile-select";
+      select.setAttribute("aria-label", profile.name);
+      select.innerHTML =
+        '<span class="profile-symbol" aria-hidden="true"></span><span class="profile-text"><span class="profile-label"></span><span class="profile-hint"></span></span><span class="check" aria-hidden="true"></span>';
+      const symbol = select.querySelector(".profile-symbol");
+      symbol.innerHTML =
+        profile.kind === "base"
+          ? '<svg viewBox="0 0 24 24" fill="none"><path d="M12 3 4.5 6v5.5c0 4 3 7 7.5 9.5 4.5-2.5 7.5-5.5 7.5-9.5V6L12 3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>'
+          : profile.kind === "saved"
+            ? '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>'
+            : '<svg viewBox="0 0 24 24" fill="none"><path d="M3 7V5.5A1.5 1.5 0 0 1 4.5 4h5L12 7h7.5A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5V7Z"/></svg>';
+      select.querySelector(".profile-label").textContent = profile.name;
+      const count = state.profile_sizes?.[profile.id];
+      select.querySelector(".profile-hint").textContent =
+        profile.kind === "base"
+          ? "Fichiers d’origine · profil protégé"
+          : profile.kind === "saved"
+            ? "Configuration sauvegardée"
+            : profile.base_id
+              ? "Depuis Vanilla" +
+                (count ? " · " + count + " fichiers" : " · aucun mod")
+              : profile.folder || "Choisir un dossier";
+      select.querySelector(".check").textContent =
+        state.selected === profile.id ? "✓" : "";
+      select.setAttribute(
+        "aria-current",
+        String(state.selected === profile.id),
+      );
+      select.title = profile.folder || profile.name;
+      select.onclick = () =>
+        run(async () => {
+          updateProfile = null;
+          state = await api("select_profile", { id: profile.id });
+          closeForm();
+          if (!profile.folder) form(profile);
+          else await profileTools(profile);
+        });
+      const more = document.createElement("button");
+      more.className = "profile-more";
+      more.textContent = "···";
+      more.setAttribute("aria-label", "Modifier " + profile.name);
+      more.onclick = (e) => menu(profile, e.clientX, e.clientY);
+      row.oncontextmenu = (e) => {
+        e.preventDefault();
+        menu(profile, e.clientX, e.clientY);
+      };
+      row.append(select, more);
+      list.append(row);
+    }
   }
 }
 function controls() {
   document
     .querySelectorAll(
-      ".profile-select,.profile-more,#new-profile,#choose-folder,#browse,#undo,#replace,#reject,#recover,#restore-legacy,#profile-form button[type=submit],#profile-tools button,#save-detected",
+      ".profile-select,.profile-more,#new-profile,#choose-folder,#browse,#undo,#replace,#reject,#recover,#restore-legacy,#profile-form button[type=submit],#profile-tools button,#save-detected,#tools-back,#configure-detected",
     )
     .forEach((button) => {
       button.disabled =
@@ -174,6 +214,7 @@ function form(profile = null) {
   detectedInfo = null;
   $("#profile-tools").hidden = true;
   $("#tools-back").hidden = true;
+  updateProfile = null;
   $("#current-offer").hidden = true;
   detectedBase = null;
   detectedInfo = null;
@@ -191,12 +232,13 @@ function form(profile = null) {
   $("#profile-name").value = profile?.name || "";
   $("#folder-path").textContent = folder || "";
   $(
-    "#profile-form button[type=submit],#profile-tools button,#save-detected",
+    "#profile-form button[type=submit],#profile-tools button,#save-detected,#tools-back,#configure-detected",
   ).textContent = profile ? "Enregistrer" : "Créer le profil";
   manage(true);
   $("#profile-name").focus();
 }
 function closeForm() {
+  updateProfile = null;
   $("#profile-tools").hidden = true;
   $("#tools-back").hidden = true;
   $("#current-offer").hidden = true;
@@ -231,11 +273,14 @@ async function setFolder(path) {
     detectedBase = response.base;
     detectedInfo = null;
     $("#current-offer").hidden = !detectedBase;
+    $("#profile-form button[type=submit]").dataset.unavailable = "false";
     if (detectedBase) {
       detectedInfo = await api("base_view", { id: detectedBase });
+      $("#profile-form button[type=submit]").dataset.unavailable =
+        detectedInfo.ready ? "false" : "true";
       $("#current-summary").textContent = detectedInfo.ready
-        ? "Une installation connue est présente. Vous pouvez sauvegarder son état actuel."
-        : "Configuration actuelle non référencée. Sauvegardez-la sans la confondre avec Vanilla.";
+        ? "Point de départ : Vanilla. L’état présent peut être sauvegardé séparément."
+        : "Origine non référencée : préparez Vanilla ou sauvegardez l’état actuel.";
     }
   }
 }
@@ -250,6 +295,11 @@ async function saveProfile() {
   closeForm();
   manage(false);
   status("Prêt à installer");
+  if (pendingSources) {
+    const sources = pendingSources;
+    pendingSources = null;
+    setTimeout(() => install(sources), 0);
+  }
 }
 function menu(profile, x, y) {
   const box = $("#context-menu");
@@ -310,7 +360,10 @@ function menu(profile, x, y) {
         }),
     ],
   ];
-  for (const [label, action] of items) {
+  for (const [label, action] of items.filter(
+    ([label]) =>
+      !profile.base_id || !["Modifier le dossier", "Dupliquer"].includes(label),
+  )) {
     const button = document.createElement("button");
     button.textContent = label;
     button.setAttribute("role", "menuitem");
@@ -328,7 +381,11 @@ function menu(profile, x, y) {
 }
 async function finishInstall(id, replace = false) {
   $("#error-details").hidden = true;
-  const response = await api("install_direct", { id, replace });
+  const response = await api("install_direct", {
+    id,
+    replace,
+    updating: updateProfile === id,
+  });
   state = response.state;
   if (response.result.conflicts.length) {
     conflictProfile = id;
@@ -376,9 +433,16 @@ async function install(paths) {
     form(active() || null);
     return;
   }
-  if (active().kind === "base" || active().kind === "saved") {
-    await run(() => profileTools(active()));
-    status("Créez un profil pour ajouter des mods");
+  if (
+    (active().base_id ||
+      active().kind === "base" ||
+      active().kind === "saved") &&
+    updateProfile !== active().id &&
+    (active().kind !== "destination" ||
+      (state.profile_sizes?.[active().id] || 0) > 0)
+  ) {
+    pendingSources = paths;
+    await run(() => newProfileForm(active().folder));
     return;
   }
   const id = active().id;
@@ -393,46 +457,186 @@ async function install(paths) {
     await finishInstall(id);
   }, true);
 }
+async function newProfileForm(root = null) {
+  root = root || active()?.folder || null;
+  form();
+  if (root) {
+    await setFolder(root);
+    $("#profile-name").value = "";
+    $("#profile-name").focus();
+  }
+}
+
+function renderInventory() {
+  const query = $("#file-filter").value.trim().toLocaleLowerCase();
+  const list = $("#file-list");
+  list.replaceChildren();
+  for (const file of inventoryFiles.filter((f) =>
+    [f.name, f.relative, f.effect, f.kind]
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(query),
+  )) {
+    const item = document.createElement("details");
+    item.className = "mod-entry";
+    const summary = document.createElement("summary");
+    const sign = document.createElement("span");
+    sign.className = "file-status " + file.status;
+    sign.textContent =
+      { added: "+", modified: "~", removed: "−", unverified: "·" }[
+        file.status
+      ] || "·";
+    const text = document.createElement("span");
+    text.className = "file-title";
+    const name = document.createElement("strong");
+    name.textContent = file.name;
+    const role = document.createElement("span");
+    role.textContent = file.effect;
+    text.append(name, role);
+    summary.append(sign, text);
+    item.append(summary);
+    const info = document.createElement("dl");
+    for (const [label, value] of [
+      [
+        "État",
+        {
+          added: "Ajouté",
+          modified: "Modifié",
+          removed: "Retiré",
+          unverified: "Origine non vérifiée",
+        }[file.status],
+      ],
+      ["Chemin du pack", file.relative],
+      ["Emplacement", file.absolute],
+      ["Type", file.kind],
+      ["Rôle", file.effect],
+      ["Certitude", file.confidence],
+      ["Source", file.evidence],
+    ]) {
+      const term = document.createElement("dt");
+      term.textContent = label;
+      const detail = document.createElement("dd");
+      detail.textContent = value || "Non disponible";
+      info.append(term, detail);
+    }
+    if (file.resources?.length) {
+      const term = document.createElement("dt");
+      term.textContent = "Ressources déclarées";
+      const value = document.createElement("dd");
+      value.textContent = file.resources.join("\n");
+      value.className = "resource-paths";
+      info.append(term, value);
+    }
+    if (!file.available && file.status !== "removed") {
+      const warning = document.createElement("dd");
+      warning.textContent =
+        "Copie de sauvegarde indisponible : la restauration sera refusée.";
+      info.append(warning);
+    }
+    item.append(info);
+    list.append(item);
+  }
+  if (!list.children.length) {
+    const empty = document.createElement("p");
+    empty.className = "inventory-empty";
+    empty.textContent = inventoryFiles.length
+      ? "Aucun fichier ne correspond."
+      : "Aucun fichier ajouté à ce profil.";
+    list.append(empty);
+  }
+}
+$("#file-filter").oninput = renderInventory;
+
 async function profileTools(profile) {
   detailProfile = profile;
   restoreToken = null;
+  updateProfile = null;
   $("#profile-form").hidden = true;
   $("#profile-list").hidden = true;
   $("#new-profile").hidden = true;
   $("#profile-tools").hidden = false;
   $("#tools-back").hidden = false;
   $("#panel-title").textContent = profile.name;
+  $("#panel-title").title = profile.name;
   $("#tools-error").hidden = true;
   $("#restore-preview").hidden = true;
   manage(true);
-  const info = await api("base_view", { id: profile.id });
+  const details = await api("profile_details", { id: profile.id });
+  const info =
+    profile.base_id || profile.kind === "base" || profile.kind === "saved"
+      ? await api("base_view", { id: profile.id })
+      : null;
   detectedInfo = info;
-  $("#base-status").textContent =
-    profile.kind === "saved" && info.complete
-      ? "Sauvegarde complète · origine non vérifiée"
-      : info.ready
-        ? "Originaux disponibles · référence fournie"
-        : "Vanilla non vérifiée · originaux nécessaires";
-  $("#base-detected").textContent =
-    info.detected +
-    (info.detected === 1
-      ? " fichier de mod détecté"
-      : " fichiers de mods détectés") +
-    (info.modified ? " · " + info.modified + " différences avec la base" : "");
+  inventoryFiles = details.files;
+  $("#file-filter").value = "";
+  $("#profile-inventory").hidden = profile.kind === "base";
+  $("#file-filter").hidden = details.files.length < 5;
+  $("#inventory-count").textContent =
+    details.files.length +
+    (details.files.length === 1 ? " fichier" : " fichiers");
+  $("#inventory-origin").textContent =
+    details.scope.includes("indisponible") ||
+    details.scope.includes("non garantie")
+      ? "origine non vérifiée"
+      : profile.base_id
+        ? "vs Vanilla"
+        : "imports";
+  $("#base-status").textContent = details.scope;
+  $("#base-detected").hidden = profile.kind !== "base";
+  if (info)
+    $("#base-detected").textContent =
+      info.detected +
+      (info.detected === 1
+        ? " fichier de mod détecté"
+        : " fichiers de mods détectés") +
+      (info.modified
+        ? " · " + info.modified + " différences avec la base"
+        : "");
+  $("#capture-current").hidden = profile.kind !== "base";
   $("#capture-current").textContent = "Sauvegarder l’état actuel";
-  $("#official-guides").hidden = info.ready;
+  $("#reference-folder").hidden = profile.kind !== "base" || info?.ready;
+  $("#official-guides").hidden = !info || info.ready || profile.kind !== "base";
   $("#official-guides").open = false;
-  $("#reference-folder").hidden = profile.kind !== "base";
+  $("#new-from-base").hidden = !info?.ready || profile.kind !== "base";
+  $("#update-profile").hidden = profile.kind === "base";
+  $("#update-profile").dataset.unavailable = details.can_update
+    ? "false"
+    : "true";
+  $("#update-profile").textContent = profile.base_id
+    ? "Mettre à jour"
+    : "Ajouter des fichiers";
   $("#preview-state").textContent =
-    profile.kind === "base"
-      ? "Restaurer Vanilla"
-      : "Restaurer cette configuration";
-  $("#preview-state").dataset.unavailable =
-    profile.kind === "base" && !info.ready ? "true" : "false";
-  $("#preview-state").hidden = profile.kind === "base" && !info.ready;
-  $("#preview-state").disabled =
-    busy || $("#preview-state").dataset.unavailable === "true";
+    profile.kind === "base" ? "Restaurer Vanilla" : "Activer ce profil";
+  $("#preview-state").hidden =
+    profile.kind === "base" ? !info?.ready : !details.can_restore;
+  $("#preview-state").dataset.unavailable = (
+    profile.kind === "base" ? info?.ready : details.can_restore
+  )
+    ? "false"
+    : "true";
+  $("#preview-state").classList.toggle("primary", profile.kind !== "base");
+  $("#profile-tools").classList.toggle(
+    "with-inventory",
+    profile.kind !== "base",
+  );
+  renderInventory();
 }
+$("#new-from-base").onclick = () =>
+  run(() => newProfileForm(detailProfile.folder));
+$("#configure-detected").onclick = () =>
+  run(() => profileTools(state.profiles.find((p) => p.id === detectedBase)));
+$("#update-profile").onclick = () => {
+  const id = detailProfile.id;
+  closeForm();
+  updateProfile = id;
+  manage(false);
+  reset();
+  $("#drop-title").textContent = "Mettre à jour le profil";
+  $("#drop-subtitle").textContent =
+    "Les nouveaux fichiers compléteront cette configuration.";
+  $("#browse").textContent = "Choisir des fichiers";
+  status("Mise à jour explicite du profil");
+};
 $("#save-detected").onclick = () =>
   run(async () => {
     const name = Array.from(
@@ -517,11 +721,16 @@ $("#profile-toggle").onclick = () => {
   if (!conflictProfile) manage(true);
 };
 $("#install-toggle").onclick = () => {
+  pendingSources = null;
   closeForm();
   manage(false);
 };
-$("#new-profile").onclick = () => form();
+$("#new-profile").onclick = () => {
+  pendingSources = null;
+  run(() => newProfileForm());
+};
 $("#cancel-form").onclick = () => {
+  pendingSources = null;
   closeForm();
   if (!state?.profiles.length) {
     manage(false);
@@ -539,8 +748,11 @@ $("#profile-form").onsubmit = (e) => {
   run(saveProfile);
 };
 $("#browse").onclick = () => {
-  if (active()?.kind === "base" || active()?.kind === "saved") {
-    run(() => profileTools(active()));
+  if (
+    (active()?.kind === "base" || active()?.kind === "saved") &&
+    updateProfile !== active()?.id
+  ) {
+    run(() => newProfileForm(active().folder));
     return;
   }
   if (!active()?.folder) {
@@ -585,6 +797,7 @@ document.addEventListener("pointerdown", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    pendingSources = null;
     $("#context-menu").hidden = true;
     if (!conflictProfile && state?.profiles.length) {
       closeForm();
@@ -630,7 +843,7 @@ async function init() {
               throw new Error("Déposez un seul dossier pour créer un profil.");
             form();
             await setFolder(paths[0]);
-            await saveProfile();
+            if (!detectedBase || detectedInfo?.ready) await saveProfile();
           });
         else install(paths);
       }

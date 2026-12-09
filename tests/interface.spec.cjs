@@ -25,6 +25,28 @@ async function boot(page, empty = false, mode = null) {
         ];
         state.selected = "base";
       }
+      if (mode === "inventory") {
+        state.profiles = [
+          {
+            id: "base",
+            name: "FiveM · Vanilla",
+            kind: "base",
+            base_id: "base",
+            folder: "C:\\Games\\FiveM.app",
+          },
+          {
+            id: "mods",
+            name: "Tracers & Armes",
+            kind: "destination",
+            base_id: "base",
+            folder: "C:\\Games\\FiveM.app",
+          },
+        ];
+        state.selected = "mods";
+        state.profile_sizes = { mods: 6 };
+        state.referenceReady = true;
+      }
+      window.testInstallRequests = [];
       window.__TAURI__ = {
         core: {
           invoke: async (command, args = {}) => {
@@ -36,6 +58,7 @@ async function boot(page, empty = false, mode = null) {
             }
             const r = args.request;
             if (r.action === "folder_base") {
+              if (mode === "inventory") return { base: "base", state };
               if (mode === "detected") {
                 state.profiles = [
                   {
@@ -49,6 +72,93 @@ async function boot(page, empty = false, mode = null) {
                 return { base: "base", state };
               }
               return { base: null, state };
+            }
+            if (r.action === "profile_details") {
+              const p = state.profiles.find((p) => p.id === r.id);
+              if (mode === "inventory" && r.id === "mods")
+                return {
+                  profile: r.id,
+                  scope: "Différences enregistrées par rapport à Vanilla",
+                  base: "base",
+                  can_update: true,
+                  can_restore: true,
+                  files: [
+                    {
+                      name: "tracers.rpf",
+                      relative: "mods/tracers.rpf",
+                      effect: "Effets de projectiles probables",
+                      kind: "Textures FiveM",
+                      confidence: "Probable, non confirmé en jeu",
+                      evidence:
+                        "Chemins cibles du manifeste assembly.xml validé",
+                      resources: ["x64v.rpf > models/tracerfx.ytd"],
+                    },
+                    {
+                      name: "w_pistol.ydr",
+                      relative: "mods/weapons/w_pistol.ydr",
+                      effect: "Modèles d’armes — remplacement probable",
+                      kind: "Ressource GTA",
+                      confidence: "Indice de chemin",
+                      evidence: "Chemin fourni",
+                      resources: [],
+                    },
+                    {
+                      name: "weapons.awc",
+                      relative: "mods/audio/weapons.awc",
+                      effect: "Audio d’armes probable",
+                      kind: "Audio",
+                      confidence: "Probable",
+                      evidence: "Chemin fourni",
+                      resources: [],
+                    },
+                    {
+                      name: "visual.fx",
+                      relative: "reshade-shaders/visual.fx",
+                      effect: "Shader visuel",
+                      kind: "Effet visuel",
+                      confidence: "Format identifié",
+                      evidence: "Format local",
+                      resources: [],
+                    },
+                    {
+                      name: "bloodfx.dat",
+                      relative: "citizen/common/data/effects/bloodfx.dat",
+                      effect: "Effets de sang probables",
+                      kind: "À identifier",
+                      confidence: "Probable",
+                      evidence: "Chemin fourni",
+                      resources: [],
+                    },
+                    {
+                      name: "unknown.rpf",
+                      relative: "mods/unknown.rpf",
+                      effect: "Effet non identifié",
+                      kind: "Archive RPF",
+                      confidence: "Non identifié",
+                      evidence: "Contenu non identifié",
+                      resources: [],
+                    },
+                  ].map((f) => ({
+                    ...f,
+                    absolute:
+                      "C:\\Games\\FiveM.app\\" +
+                      f.relative.replaceAll("/", "\\"),
+                    status: "added",
+                    available: true,
+                    bytes: 1024,
+                  })),
+                };
+              return {
+                profile: r.id,
+                scope:
+                  p.kind === "base"
+                    ? "Vanilla non vérifiée · originaux nécessaires"
+                    : "Historique des imports · comparaison Vanilla indisponible",
+                base: p.base_id || null,
+                can_update: p.kind !== "base",
+                can_restore: p.kind === "saved",
+                files: [],
+              };
             }
             if (r.action === "base_view")
               return {
@@ -92,10 +202,16 @@ async function boot(page, empty = false, mode = null) {
                 id: "new",
                 name: r.name,
                 folder: r.folder,
+                ...(mode === "inventory"
+                  ? { kind: "destination", base_id: "base" }
+                  : {}),
               });
+              if (mode === "inventory") state.profile_sizes.new = 0;
               state.selected = "new";
             }
             if (r.action === "install_direct") {
+              window.testInstallRequests.push(r);
+              if (mode === "inventory") state.profile_sizes[r.id] = 2;
               if (mode === "conflict" && !r.replace)
                 return {
                   state,
@@ -153,8 +269,11 @@ test("panels share space during a reversible transition; profile selects immedia
   expect(middle.height).toBeGreaterThan(before.height + 10);
   expect(Math.abs(bottom.y - middle.y - middle.height - 12)).toBeLessThan(2);
   await page.getByRole("button", { name: "GTA V", exact: true }).click();
-  await expect(page.locator("#app")).not.toHaveClass(/manage/);
+  await expect(page.locator("#app")).toHaveClass(/manage/);
+  await expect(page.locator("#profile-inventory")).toBeVisible();
   await expect(page.locator("#active-name")).toHaveText("GTA V");
+  await page.locator("#install-toggle").click();
+  await expect(page.locator("#app")).not.toHaveClass(/manage/);
 });
 test("first launch creates a profile with a native-folder suggested name", async ({
   page,
@@ -301,7 +420,10 @@ test("Vanilla is visible but restoration stays blocked without originals", async
   page,
 }) => {
   await boot(page, false, "base-unknown");
-  await page.locator("#browse").click();
+  await page.locator("#profile-toggle").click();
+  await page
+    .getByRole("button", { name: "FiveM · Vanilla", exact: true })
+    .click();
   await expect(page.locator("#base-status")).toContainText("non vérifiée");
   await expect(page.locator("#preview-state")).toBeHidden();
   await page.waitForTimeout(400);
@@ -323,7 +445,10 @@ test("logo B is present and the current detected mods can be saved separately", 
     "src",
     "assets/modshift.svg",
   );
-  await page.locator("#browse").click();
+  await page.locator("#profile-toggle").click();
+  await page
+    .getByRole("button", { name: "FiveM · Vanilla", exact: true })
+    .click();
   await page.locator("#capture-current").click();
   await expect(page.locator("#active-name")).toHaveText(
     "Configuration actuelle",
@@ -349,10 +474,72 @@ test("official recovery help uses fixed native destinations", async ({
   page,
 }) => {
   await boot(page, false, "base-unknown");
-  await page.locator("#browse").click();
+  await page.locator("#profile-toggle").click();
+  await page
+    .getByRole("button", { name: "FiveM · Vanilla", exact: true })
+    .click();
   await page.locator("#official-guides summary").click();
   await page.locator('[data-official="epic_help"]').click();
   await expect
     .poll(() => page.evaluate(() => window.openedOfficial))
     .toBe("epic_help");
+});
+
+test("profile inventory shows paths and evidence, and can be filtered", async ({
+  page,
+}) => {
+  await boot(page, false, "inventory");
+  await page.locator("#profile-toggle").click();
+  await page.locator('.profile-select[aria-label="Tracers & Armes"]').click();
+  await expect(page.locator("#inventory-count")).toHaveText("6 fichiers");
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "artifacts/profile-inventory.png" });
+  await page.locator("#file-filter").fill("tracer");
+  await expect(page.locator(".mod-entry")).toHaveCount(1);
+  await page.locator(".mod-entry summary").click();
+  await expect(page.locator(".mod-entry dl")).toContainText("assembly.xml");
+  await expect(page.locator(".mod-entry dl")).toContainText("mods/tracers.rpf");
+  await expect(page.locator(".mod-entry dl")).toBeVisible();
+  await page.locator(".mod-entry dl").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: "artifacts/profile-file-details.png" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: "artifacts/profile-file-details-dark.png" });
+  await page.setViewportSize({ width: 390, height: 350 });
+  await page.locator(".mod-entry summary").scrollIntoViewIfNeeded();
+  await expect(page.locator(".mod-entry summary")).toBeInViewport();
+  await page.screenshot({ path: "artifacts/profile-compact.png" });
+});
+test("updating a profile is an explicit action", async ({ page }) => {
+  await boot(page, false, "inventory");
+  await page.locator("#profile-toggle").click();
+  await page.locator('.profile-select[aria-label="Tracers & Armes"]').click();
+  await page.locator("#update-profile").click();
+  await page.locator("#browse").click();
+  await expect
+    .poll(() => page.evaluate(() => window.testInstallRequests.length))
+    .toBe(1);
+  const request = await page.evaluate(() => window.testInstallRequests[0]);
+  expect(request.id).toBe("mods");
+  expect(request.updating).toBe(true);
+});
+test("a drop outside update mode creates a new Vanilla-based profile", async ({
+  page,
+}) => {
+  await boot(page, false, "inventory");
+  await page.evaluate(() =>
+    window.testDrop({
+      payload: { type: "drop", paths: ["C:\\Downloads\\pack.zip"] },
+    }),
+  );
+  await expect(page.locator("#profile-form")).toBeVisible();
+  expect(await page.evaluate(() => window.testInstallRequests.length)).toBe(0);
+  await page.locator("#profile-name").fill("Pack B");
+  await page.locator("#profile-form button[type=submit]").click();
+  await expect
+    .poll(() => page.evaluate(() => window.testInstallRequests.length))
+    .toBe(1);
+  const request = await page.evaluate(() => window.testInstallRequests[0]);
+  expect(request.id).toBe("new");
+  expect(request.updating).toBe(false);
 });

@@ -5,6 +5,7 @@ mod desktop;
 mod detect;
 mod import;
 mod paths;
+mod profiles;
 mod transaction;
 
 use anyhow::{bail, ensure, Context, Result};
@@ -116,6 +117,7 @@ struct State {
 
 #[derive(Serialize)]
 pub struct Snapshot {
+    profile_sizes: BTreeMap<String, usize>,
     selected: Option<String>,
     can_undo: bool,
     installations: Vec<Installation>,
@@ -178,7 +180,7 @@ impl Engine {
         fs2::FileExt::try_lock_exclusive(&lock)
             .context("ModShift utilise déjà ce dossier de données.")?;
         let state_file = paths::target(&data, "state.json")?;
-        let state = match File::open(state_file) {
+        let mut state: State = match File::open(state_file) {
             Ok(file) => {
                 let mut bytes = Vec::new();
                 file.take(64 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
@@ -193,6 +195,20 @@ impl Engine {
             Err(e) if e.kind() == io::ErrorKind::NotFound => State::default(),
             Err(e) => return Err(e.into()),
         };
+        if cfg!(windows) {
+            for base in state.bases.values_mut() {
+                if let Some(reference) = &mut base.reference {
+                    reference.files = normalize_manifest(std::mem::take(&mut reference.files))?;
+                }
+            }
+            for image in state.saved.values_mut() {
+                image.files = normalize_manifest(std::mem::take(&mut image.files))?;
+                image.removed = std::mem::take(&mut image.removed)
+                    .into_iter()
+                    .map(|name| name.to_lowercase())
+                    .collect();
+            }
+        }
         let mut engine = Self {
             data,
             state,
@@ -221,6 +237,21 @@ impl Engine {
 
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
+            profile_sizes: self
+                .state
+                .profiles
+                .iter()
+                .map(|p| {
+                    (
+                        p.id.clone(),
+                        self.state
+                            .saved
+                            .get(&p.id)
+                            .map(|s| s.files.len() + s.removed.len())
+                            .unwrap_or(p.entries.len()),
+                    )
+                })
+                .collect(),
             selected: self.state.selected.clone(),
             can_undo: !self.state.undo.is_empty(),
             installations: self.state.installations.clone(),
@@ -391,6 +422,7 @@ impl Engine {
 
     pub fn preview_import(&mut self, sources: &[PathBuf]) -> Result<ImportPreview> {
         self.ready()?;
+        self.base_plan = None;
         self.draft = None;
         self.direct_approval = None;
         ensure!(
@@ -408,6 +440,7 @@ impl Engine {
     }
 
     pub fn cancel_import(&mut self) {
+        self.base_plan = None;
         self.draft = None;
         self.direct_approval = None;
     }
@@ -591,3 +624,15 @@ fn entries_conflict(a: &Entry, b: &Entry) -> bool {
 
 #[cfg(test)]
 mod tests;
+
+fn normalize_manifest(files: BTreeMap<String, String>) -> Result<BTreeMap<String, String>> {
+    let mut normalized = BTreeMap::new();
+    for (name, hash) in files {
+        let previous = normalized.insert(name.to_lowercase(), hash.clone());
+        ensure!(
+            previous.is_none_or(|old| old == hash),
+            "Chemins en collision dans un profil Windows. Catalogue conservé."
+        );
+    }
+    Ok(normalized)
+}

@@ -128,7 +128,7 @@ impl Engine {
             profile.kind != ProfileKind::Base,
             "Le profil Vanilla est protégé."
         );
-        if profile.kind == ProfileKind::Saved {
+        if profile.kind == ProfileKind::Saved || profile.base_id.is_some() {
             ensure!(
                 folder.as_ref().is_none_or(|f| profile
                     .folder
@@ -358,6 +358,7 @@ impl Engine {
         let mut steps = vec![];
         let mut duplicates = 0;
         let mut fingerprint = Vec::new();
+        let mut imported_entries = Vec::new();
         for file in &draft.candidates {
             let relative = direct_relative(file)?;
             ensure!(
@@ -369,6 +370,20 @@ impl Engine {
             let before = paths::hash(&path)?;
             fingerprint.push((path.clone(), before.clone()));
             let after = self.store_file(&file.path)?;
+            imported_entries.push(Entry {
+                id: Uuid::new_v4().to_string(),
+                source: file.source.clone(),
+                name: file.name.clone(),
+                kind: file.rule.kind.into(),
+                bytes: file.bytes,
+                destination: Some(Destination {
+                    installation: installation.clone(),
+                    relative: relative.clone(),
+                }),
+                blob: after.clone(),
+                expected_original: before.clone(),
+                claims: file.rule.claims.clone(),
+            });
             if before.as_ref() == Some(&after) {
                 duplicates += 1;
                 continue;
@@ -401,6 +416,27 @@ impl Engine {
             });
         }
         if steps.is_empty() {
+            let mut next = self.state.clone();
+            if !next.installations.iter().any(|i| i.id == installation) {
+                next.installations.push(Installation {
+                    id: installation.clone(),
+                    game: Game::Legacy,
+                    root: folder.clone(),
+                });
+            }
+            let profile = next
+                .profiles
+                .iter_mut()
+                .find(|p| p.id == id)
+                .context("Profil introuvable.")?;
+            for entry in imported_entries {
+                profile.entries.retain(|old| {
+                    old.destination.as_ref().map(Destination::key)
+                        != entry.destination.as_ref().map(Destination::key)
+                });
+                profile.entries.push(entry);
+            }
+            self.save(next)?;
             self.cancel_import();
             return Ok(ValueResult {
                 conflicts: vec![],
@@ -417,6 +453,18 @@ impl Engine {
             });
         }
         self.save(next.clone())?;
+        let profile = next
+            .profiles
+            .iter_mut()
+            .find(|p| p.id == id)
+            .context("Profil introuvable.")?;
+        for entry in imported_entries {
+            profile.entries.retain(|old| {
+                old.destination.as_ref().map(Destination::key)
+                    != entry.destination.as_ref().map(Destination::key)
+            });
+            profile.entries.push(entry);
+        }
         next.undo = steps.clone();
         let installed = steps.len();
         self.execute(steps, next)?;
@@ -453,7 +501,7 @@ impl Engine {
 
 #[derive(Serialize)]
 pub struct ValueResult {
-    conflicts: Vec<String>,
-    installed: usize,
-    duplicates: usize,
+    pub(crate) conflicts: Vec<String>,
+    pub(crate) installed: usize,
+    pub(crate) duplicates: usize,
 }

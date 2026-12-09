@@ -1,14 +1,14 @@
-# ModShift 0.9.8
+# ModShift 0.9.9
 
 Une fenêtre. Deux panneaux. Déposez vos fichiers, ModShift les installe dans le dossier du profil choisi.
 
-**[Télécharger ModShift pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v0.9.8/ModShift_0.9.8_x64-setup.exe)** · [Notes de version](https://github.com/7Myo/ModShift/releases/tag/v0.9.8) · [GitHub de 7Myo](https://github.com/7Myo)
+**[Télécharger ModShift pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v0.9.9/ModShift_0.9.9_x64-setup.exe)** · [Notes de version](https://github.com/7Myo/ModShift/releases/tag/v0.9.9) · [GitHub de 7Myo](https://github.com/7Myo)
 
-![Installation — thème clair](docs/screenshots/v0.9.5/installation-claire.png)
+![Installation — thème clair](docs/screenshots/v0.9.9/installation-claire.png)
 
 ## Installer l’application
 
-1. Téléchargez `ModShift_0.9.8_x64-setup.exe` depuis la release.
+1. Téléchargez `ModShift_0.9.9_x64-setup.exe` depuis la release.
 2. Ouvrez-le et suivez l’assistant, puis lancez ModShift depuis le menu Démarrer.
 3. Choisissez un nom de profil et son dossier de destination.
 
@@ -24,19 +24,19 @@ La création de profil propose cette sauvegarde lorsqu’un dossier de jeu est r
 
 Le logo B est intégré dans la fenêtre, l’exécutable et l’installateur. ModShift est open source sous **[licence MIT](LICENSE)** ; cette licence ne couvre pas les fichiers propriétaires des jeux.
 
-![Vanilla non vérifiée](docs/screenshots/v0.9.8/vanilla.png)
+![Vanilla non vérifiée](docs/screenshots/v0.9.9/vanilla.png)
 
 ## Créer un profil
 
-Un profil est simplement un nom associé à un dossier.
+Pour un jeu reconnu, un nouveau profil part de **Vanilla**, jamais du pack déjà présent. Préparez d’abord sa référence propre depuis le profil Vanilla. Pour un dossier ordinaire, le profil conserve le fonctionnement de copie directe.
 
 Cliquez sur **Choisir un dossier**, donnez-lui un nom puis cliquez sur **Créer le profil**. Le nom du jeu est proposé lorsque le dossier s’y prête. Vous pouvez aussi déposer un dossier dans le panneau des profils pour le créer directement.
 
-![Création d’un profil](docs/screenshots/v0.9.5/creation-profil.png)
+![Création d’un profil](docs/screenshots/v0.9.9/creation-profil.png)
 
 ## Installer des fichiers
 
-1. Vérifiez le nom du profil dans la capsule supérieure.
+1. Créez un nouveau profil, ou ouvrez le profil à compléter et choisissez **Mettre à jour**.
 2. Déposez vos fichiers, un dossier ou un ZIP dans le grand panneau. Le bouton **Parcourir** permet aussi de sélectionner plusieurs fichiers.
 3. Attendez la confirmation. Si un fichier différent existe déjà, ModShift vous demande de choisir avant de le remplacer.
 
@@ -46,11 +46,19 @@ Pour un dossier ordinaire, les fichiers et l’arborescence du ZIP sont copiés 
 
 ## Changer ou modifier un profil
 
-Cliquez sur la capsule supérieure, puis sur le profil souhaité. La vue d’installation revient immédiatement. Changer de profil sélectionne une destination ; cela ne désinstalle pas les fichiers du profil précédent.
+Cliquez sur la capsule supérieure, puis sur un profil pour consulter ses fichiers. **Activer ce profil** applique sa configuration : les différences sont prévisualisées et les remplacements demandent confirmation. L’état précédent est sauvegardé.
 
-Le clic droit ou le bouton **···** permet de renommer, changer le dossier, ouvrir le dossier, dupliquer ou supprimer le profil. **Supprimer un profil ne supprime jamais les fichiers de son dossier.**
+Pour compléter un pack existant, ouvrez son profil puis cliquez sur **Mettre à jour** avant le dépôt. Un dépôt hors de ce mode propose un **nouveau profil depuis Vanilla**. Vous évitez ainsi de mélanger involontairement deux packs.
 
-![Gestion des profils — thème sombre](docs/screenshots/v0.9.5/profils-sombres.png)
+L’inventaire indique les fichiers ajoutés, modifiés ou retirés, leur chemin complet, leur format et les ressources déclarées. Une recherche filtre les listes longues. Les rôles comme tracer ou remplacement d’arme restent marqués **probables** lorsqu’ils reposent sur des indices ; un nom d’archive seul ne suffit pas à identifier son effet.
+
+![Fichiers du profil](docs/screenshots/v0.9.9/inventaire.png)
+
+![Chemins et origine de l’identification](docs/screenshots/v0.9.9/details.png)
+
+Le clic droit ou le bouton **···** propose les actions adaptées : renommer, ouvrir le dossier, dupliquer ou supprimer. Le dossier d’un profil ordinaire peut être modifié ; celui d’une configuration liée à Vanilla reste fixe pour préserver ses sauvegardes. **Supprimer un profil ne supprime jamais les fichiers de son dossier.**
+
+![Gestion des profils — thème sombre](docs/screenshots/v0.9.9/profils-sombres.png)
 
 Le bouton avec le logo officiel GitHub, en haut à droite, ouvre [le profil de 7Myo](https://github.com/7Myo) dans votre navigateur.
 
@@ -84,7 +92,7 @@ La revue de sécurité puis l’audit ont corrigé neuf avis RustSec par mise à
 L’exécutable n’est pas signé Authenticode. Les essais interactifs Windows et les essais en jeu restent à réaliser ; les builds et les tests automatisés sont détaillés dans [VALIDATION.md](VALIDATION.md). Le fichier `SHA256SUMS.txt` joint à la release permet de vérifier le téléchargement avec PowerShell :
 
 ```powershell
-Get-FileHash .\ModShift_0.9.8_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\ModShift_0.9.9_x64-setup.exe -Algorithm SHA256
 ```
 
 ## Développer et vérifier

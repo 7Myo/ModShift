@@ -714,3 +714,234 @@ input:focus-visible {
   font-size: 12px;
   padding: 7px 13px;
 }
+.profile-group {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 11px 9px 5px;
+}
+.profile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.profile-label {
+  display: block;
+  font-weight: 500;
+  line-height: 17px;
+}
+.profile-hint {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 14px;
+}
+.profile-symbol {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  flex: 0 0 22px;
+  color: var(--muted);
+}
+.profile-symbol svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.profile-select {
+  padding: 10px 9px;
+}
+.profile-row:has([aria-current="true"]) {
+  background: var(--hover);
+}
+.profile-more {
+  border-radius: 50%;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+}
+.section-heading {
+  gap: 10px;
+  margin-bottom: 12px;
+}
+#panel-title {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 24px;
+}
+#profile-tools.with-inventory {
+  display: block;
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+#profile-tools.with-inventory #base-status {
+  font-size: 11px;
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+.with-inventory .tool-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 7px;
+  flex-shrink: 0;
+  margin-bottom: 7px;
+}
+.with-inventory .tool-actions button {
+  font-size: 11px;
+  padding: 7px 13px;
+}
+.with-inventory #restore-preview {
+  flex-shrink: 0;
+  overflow: auto;
+  max-height: 110px;
+  margin-top: 8px;
+}
+#profile-inventory {
+  display: block;
+}
+.inventory-heading {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+#file-filter {
+  font-size: 11px;
+  padding: 7px 10px;
+  margin-top: 8px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+#file-list {
+  overflow: visible;
+  padding: 1px 2px 6px;
+}
+.mod-entry {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.mod-entry summary {
+  list-style: none;
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 11px 0;
+  cursor: pointer;
+}
+.mod-entry summary::-webkit-details-marker {
+  display: none;
+}
+.mod-entry[open] summary {
+  padding-bottom: 8px;
+}
+.file-status {
+  font-size: 14px;
+  color: var(--muted);
+  width: 15px;
+  flex: 0 0 15px;
+  text-align: center;
+  line-height: 17px;
+}
+.file-status.added {
+  color: #73917e;
+}
+.file-status.modified {
+  color: #9e8d70;
+}
+.file-title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.file-title strong {
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  line-height: 17px;
+}
+.file-title > span {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 14px;
+}
+.mod-entry dl {
+  margin: 0 0 11px 24px;
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 6px 8px;
+  line-height: 1.45;
+  font-size: 10px;
+  user-select: text;
+}
+.mod-entry dt {
+  color: var(--muted);
+}
+.mod-entry dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.resource-paths {
+  white-space: pre-wrap;
+  max-height: 100px;
+  overflow: auto;
+}
+.inventory-empty {
+  text-align: left;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 14px 0;
+  margin: 0;
+}
+#current-offer .quiet {
+  padding: 5px 0;
+  margin-bottom: 6px;
+  display: block;
+  font-size: 11px;
+}
+@media (max-height: 380px) {
+  .profile-group {
+    padding-top: 7px;
+  }
+  .profile-select {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .with-inventory .tool-actions button {
+    padding: 6px 12px;
+  }
+  .section-heading {
+    margin-bottom: 10px;
+  }
+}
+
+.mod-entry summary::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-right: 1px solid var(--muted);
+  border-bottom: 1px solid var(--muted);
+  transform: rotate(-45deg);
+  margin: 5px 3px 0 auto;
+  flex-shrink: 0;
+  transition: transform 160ms ease;
+}
+.mod-entry[open] summary::after {
+  transform: rotate(45deg);
+}

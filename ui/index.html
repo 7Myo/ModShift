@@ -51,6 +51,9 @@
               <button id="capture-current">Sauvegarder l’état actuel</button
               ><button id="reference-folder" class="quiet">
                 Choisir une copie propre</button
+              ><button id="new-from-base" class="primary" hidden>
+                ＋ Nouveau profil</button
+              ><button id="update-profile" hidden>Mettre à jour</button
               ><button id="preview-state" class="primary">
                 Restaurer Vanilla
               </button>
@@ -72,6 +75,19 @@
                 </button>
               </div>
             </details>
+            <div id="profile-inventory" hidden>
+              <div class="inventory-heading">
+                <span id="inventory-count"></span
+                ><span id="inventory-origin"></span>
+              </div>
+              <input
+                id="file-filter"
+                type="search"
+                placeholder="Rechercher un fichier"
+                aria-label="Rechercher un fichier"
+              />
+              <div id="file-list"></div>
+            </div>
             <div id="restore-preview" hidden>
               <p id="restore-summary"></p>
               <details>
@@ -96,6 +112,9 @@
             ><span id="folder-path"></span>
             <div id="current-offer" hidden>
               <p id="current-summary"></p>
+              <button id="configure-detected" type="button" class="quiet">
+                Préparer Vanilla
+              </button>
               <button id="save-detected" type="button">
                 Sauvegarder cette configuration
               </button>
