@@ -4,6 +4,7 @@ mod clean;
 mod desktop;
 mod detect;
 mod import;
+mod packages;
 mod paths;
 mod profiles;
 mod transaction;
@@ -70,6 +71,7 @@ pub struct Entry {
 pub enum ProfileKind {
     #[default]
     Destination,
+    Package,
     Base,
     Saved,
 }
@@ -99,6 +101,8 @@ pub struct Quarantined {
 #[derive(Clone, Default, Deserialize, Serialize)]
 struct State {
     #[serde(default)]
+    undo_context: Option<packages::ActivationContext>,
+    #[serde(default)]
     selected: Option<String>,
     #[serde(default)]
     bases: BTreeMap<String, baseline::BaseRecord>,
@@ -118,6 +122,7 @@ struct State {
 
 #[derive(Serialize)]
 pub struct Snapshot {
+    applied_profile: Option<String>,
     profile_sizes: BTreeMap<String, usize>,
     selected: Option<String>,
     can_undo: bool,
@@ -165,6 +170,8 @@ pub struct Engine {
     direct_approval: Option<Vec<(PathBuf, Option<String>)>>,
     clean: Option<clean::CleanPlan>,
     base_plan: Option<baseline::RestorePlan>,
+    package_plan: Option<packages::PackagePlan>,
+    editing_sources: Option<tempfile::TempDir>,
 }
 
 impl Engine {
@@ -218,6 +225,8 @@ impl Engine {
             direct_approval: None,
             clean: None,
             base_plan: None,
+            package_plan: None,
+            editing_sources: None,
         };
         engine.validate_catalog()?;
         fs::create_dir_all(paths::target(&engine.data, "blobs")?)?;
@@ -238,6 +247,21 @@ impl Engine {
 
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
+            applied_profile: self
+                .state
+                .active
+                .as_ref()
+                .and_then(|id| self.state.profiles.iter().find(|p| &p.id == id))
+                .filter(|p| {
+                    p.entries.len() == self.state.managed.len()
+                        && p.entries.iter().all(|e| {
+                            e.destination
+                                .as_ref()
+                                .and_then(|d| self.state.managed.get(&d.key()))
+                                .is_some_and(|m| m.current == e.blob)
+                        })
+                })
+                .map(|p| p.id.clone()),
             profile_sizes: self
                 .state
                 .profiles
@@ -424,6 +448,7 @@ impl Engine {
     pub fn preview_import(&mut self, sources: &[PathBuf]) -> Result<ImportPreview> {
         self.ready()?;
         self.base_plan = None;
+        self.package_plan = None;
         self.draft = None;
         self.direct_approval = None;
         ensure!(
@@ -441,7 +466,9 @@ impl Engine {
     }
 
     pub fn cancel_import(&mut self) {
+        self.editing_sources = None;
         self.base_plan = None;
+        self.package_plan = None;
         self.draft = None;
         self.direct_approval = None;
     }

@@ -13,6 +13,20 @@ use tauri_plugin_opener::OpenerExt;
 #[serde(tag = "action", rename_all = "snake_case")]
 enum Request {
     Snapshot,
+    SavePackage {
+        id: Option<String>,
+        name: String,
+        installation: String,
+    },
+    PackageSources {
+        id: String,
+    },
+    PreviewPackage {
+        id: String,
+    },
+    ApplyPackage {
+        token: String,
+    },
     ProfileDetails {
         id: String,
     },
@@ -70,6 +84,17 @@ enum Request {
 fn dispatch(engine: &mut Engine, request: Request) -> anyhow::Result<Value> {
     match request {
         Request::Snapshot => {}
+        Request::SavePackage {
+            id,
+            name,
+            installation,
+        } => {
+            let id = engine.save_package(id.as_deref(), &name, &installation)?;
+            return Ok(json!({"id":id,"state":engine.snapshot()}));
+        }
+        Request::PackageSources { id } => return Ok(json!(engine.package_sources(&id)?)),
+        Request::PreviewPackage { id } => return engine.preview_package(&id),
+        Request::ApplyPackage { token } => engine.apply_package(&token)?,
         Request::ProfileDetails { id } => {
             return Ok(serde_json::to_value(engine.profile_details(&id)?)?)
         }

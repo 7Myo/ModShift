@@ -1286,3 +1286,137 @@ fn unchanged_configuration_keeps_undo_and_does_not_create_backup() -> Result<()>
     assert_eq!(serde_json::to_value(&f.engine.state.undo)?, undo);
     Ok(())
 }
+
+fn save_client_package(f: &mut Fixture, name: &str, filename: &str, asset: &str) -> Result<String> {
+    let source = f.temp.path().join(filename);
+    write_fivem(&source, name, filename, asset)?;
+    f.engine.preview_import(&[source])?;
+    f.engine.save_package(None, name, &f.fivem_id)
+}
+fn apply_client_package(f: &mut Fixture, id: &str) -> Result<()> {
+    let preview = f.engine.preview_package(id)?;
+    f.engine.apply_package(preview["token"].as_str().unwrap())
+}
+
+#[test]
+fn package_creation_is_staged_and_persistent_without_game_writes() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let a = f.temp.path().join("downloads/a.rpf");
+    let b = f.temp.path().join("desktop/b.rpf");
+    fs::create_dir_all(a.parent().unwrap())?;
+    fs::create_dir_all(b.parent().unwrap())?;
+    write_fivem(&a, "first", "a.rpf", "weapon_a.ytd")?;
+    write_fivem(&b, "B", "b.rpf", "weapon_b.ytd")?;
+    f.engine.preview_import(&[a, b])?;
+    let id = f.engine.save_package(None, "Mon pack", &f.fivem_id)?;
+    assert!(!f.fivem.join("mods/a.rpf").exists());
+    assert_eq!(
+        f.engine
+            .state
+            .profiles
+            .iter()
+            .find(|p| p.id == id)
+            .unwrap()
+            .entries
+            .len(),
+        2
+    );
+    drop(f.engine);
+    f.engine = Engine::open(&f.data)?;
+    apply_client_package(&mut f, &id)?;
+    assert!(f.fivem.join("mods/a.rpf").exists());
+    assert!(f.fivem.join("mods/b.rpf").exists());
+    f.engine.undo_direct()?;
+    assert!(!f.fivem.join("mods/a.rpf").exists());
+    assert!(f.engine.state.managed.is_empty());
+    Ok(())
+}
+#[test]
+fn switching_packages_removes_previous_managed_pack_and_undo_restores_it() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let a = save_client_package(&mut f, "A", "a.rpf", "a.ytd")?;
+    let b = save_client_package(&mut f, "B", "b.rpf", "b.ytd")?;
+    apply_client_package(&mut f, &a)?;
+    apply_client_package(&mut f, &b)?;
+    assert!(!f.fivem.join("mods/a.rpf").exists());
+    assert!(f.fivem.join("mods/b.rpf").exists());
+    f.engine.undo_direct()?;
+    assert!(f.fivem.join("mods/a.rpf").exists());
+    assert!(!f.fivem.join("mods/b.rpf").exists());
+    assert_eq!(f.engine.state.active.as_deref(), Some(a.as_str()));
+    apply_client_package(&mut f, &b)?;
+    assert!(!f.fivem.join("mods/a.rpf").exists());
+    Ok(())
+}
+#[test]
+fn editing_an_applied_package_does_not_change_game_until_apply() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let id = save_client_package(&mut f, "A", "a.rpf", "a.ytd")?;
+    apply_client_package(&mut f, &id)?;
+    let original = fs::read(f.fivem.join("mods/a.rpf"))?;
+    let sources = f.engine.package_sources(&id)?;
+    assert!(sources[0].exists());
+    let b = f.temp.path().join("b.rpf");
+    write_fivem(&b, "B", "b.rpf", "b.ytd")?;
+    f.engine.preview_import(&[b])?;
+    f.engine.save_package(Some(&id), "B", &f.fivem_id)?;
+    assert_eq!(fs::read(f.fivem.join("mods/a.rpf"))?, original);
+    assert!(f.engine.snapshot().applied_profile.is_none());
+    apply_client_package(&mut f, &id)?;
+    assert!(!f.fivem.join("mods/a.rpf").exists());
+    assert!(f.fivem.join("mods/b.rpf").exists());
+    f.engine.undo_direct()?;
+    assert_eq!(fs::read(f.fivem.join("mods/a.rpf"))?, original);
+    assert!(f.engine.snapshot().applied_profile.is_none());
+    Ok(())
+}
+#[test]
+fn package_preview_rejects_external_change_and_foreign_resource_collision() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let id = save_client_package(&mut f, "A", "a.rpf", "shared.ytd")?;
+    let preview = f.engine.preview_package(&id)?;
+    fs::create_dir_all(f.fivem.join("mods"))?;
+    write_fivem(
+        &f.fivem.join("mods/foreign.rpf"),
+        "B",
+        "foreign.rpf",
+        "shared.ytd",
+    )?;
+    assert!(f
+        .engine
+        .apply_package(preview["token"].as_str().unwrap())
+        .is_err());
+    assert!(!f.fivem.join("mods/a.rpf").exists());
+    fs::remove_file(f.fivem.join("mods/foreign.rpf"))?;
+    let preview = f.engine.preview_package(&id)?;
+    fs::write(f.fivem.join("mods/a.rpf"), b"external")?;
+    assert!(f
+        .engine
+        .apply_package(preview["token"].as_str().unwrap())
+        .is_err());
+    assert_eq!(fs::read(f.fivem.join("mods/a.rpf"))?, b"external");
+    Ok(())
+}
+#[test]
+fn unsupported_package_does_not_create_empty_profile_or_touch_game() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let source = f.temp.path().join("weapon.ytd");
+    fs::write(&source, b"unknown placement")?;
+    f.engine.preview_import(&[source])?;
+    let count = f.engine.state.profiles.len();
+    assert!(f.engine.save_package(None, "Ambigu", &f.fivem_id).is_err());
+    assert_eq!(f.engine.state.profiles.len(), count);
+    assert!(!f.fivem.join("weapon.ytd").exists());
+    Ok(())
+}
+#[test]
+fn deleting_active_package_preserves_files_and_reversible_state() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let id = save_client_package(&mut f, "A", "a.rpf", "a.ytd")?;
+    apply_client_package(&mut f, &id)?;
+    f.engine.delete_profile(&id)?;
+    assert!(f.fivem.join("mods/a.rpf").exists());
+    f.engine.undo_direct()?;
+    assert!(!f.fivem.join("mods/a.rpf").exists());
+    Ok(())
+}

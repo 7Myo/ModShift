@@ -36,13 +36,13 @@
           ><span id="active-name">Mes profils</span
           ><span class="chevron"></span>
         </button>
-        <div class="profile-content">
+        <div class="profile-content" inert>
           <div class="section-heading">
             <h1 id="panel-title">Mes profils</h1>
             <button
               id="tools-back"
-              class="quiet icon-back"
-              aria-label="Retour aux profils"
+              class="icon-back"
+              aria-label="Retour"
               hidden
             >
               ‹
@@ -51,127 +51,117 @@
           <div id="profile-list"></div>
           <button id="new-profile" class="quiet">＋ Nouveau profil</button>
           <div id="profile-tools" hidden>
-            <p id="base-status"></p>
-            <p id="base-detected"></p>
             <div class="tool-actions">
-              <button id="capture-current">Sauvegarder l’état actuel</button
-              ><button id="reference-folder" class="quiet">
-                Choisir une copie propre</button
-              ><button id="new-from-base" class="primary" hidden>
-                ＋ Nouveau profil</button
-              ><button id="update-profile" hidden>Mettre à jour</button
-              ><button id="preview-state" class="primary">
-                Restaurer Vanilla
+              <button id="apply-profile" class="primary">Appliquer</button
+              ><button id="edit-profile">Modifier</button
+              ><button id="delete-profile" class="quiet danger">
+                Supprimer
               </button>
             </div>
-            <details id="official-guides">
-              <summary>Obtenir les originaux officiels</summary>
-              <p>
-                Vérifiez ou réinstallez le jeu avec son launcher, puis
-                fournissez une copie propre distincte de la même version.
-              </p>
-              <div class="guide-links">
-                <button class="quiet" data-official="steam_help">Steam ↗</button
-                ><button class="quiet" data-official="epic_help">
-                  Epic Games ↗</button
-                ><button class="quiet" data-official="rockstar_help">
-                  Rockstar ↗</button
-                ><button class="quiet" data-official="five_m_help">
-                  FiveM ↗
-                </button>
-              </div>
-            </details>
-            <div id="profile-inventory" hidden>
-              <div class="inventory-heading">
-                <span id="inventory-count"></span
-                ><span id="inventory-origin"></span>
-              </div>
-              <input
-                id="file-filter"
-                type="search"
-                placeholder="Rechercher un fichier"
-                aria-label="Rechercher un fichier"
-              />
-              <div id="file-list"></div>
-            </div>
+            <p id="profile-state" class="muted"></p>
+            <input
+              id="file-filter"
+              type="search"
+              placeholder="Rechercher un fichier"
+              aria-label="Rechercher un fichier"
+              hidden
+            />
+            <div id="file-list"></div>
             <div id="restore-preview" hidden>
               <p id="restore-summary"></p>
               <details>
                 <summary>Voir les fichiers concernés</summary>
                 <pre id="restore-files"></pre>
               </details>
-              <button id="confirm-state" class="primary">
-                Restaurer et sauvegarder l’état actuel
-              </button>
+              <div class="form-actions">
+                <button id="cancel-apply" class="quiet">Retour</button
+                ><button id="confirm-apply" class="primary">Appliquer</button>
+              </div>
             </div>
-            <p id="tools-error" role="alert" hidden></p>
+          </div>
+          <div id="file-step" hidden>
+            <p class="step-label">01 / FICHIERS</p>
+            <div class="file-actions">
+              <button id="add-files">＋ Ajouter des fichiers</button
+              ><span id="source-count" class="muted">Aucun fichier</span>
+            </div>
+            <div id="source-list"></div>
+            <label class="target-label" for="target-game">Installer dans</label
+            ><select id="target-game" aria-label="Jeu de destination"></select
+            ><button id="locate-game" class="quiet" hidden>
+              Localiser le jeu
+            </button>
+            <details id="backup-offer">
+              <summary>Sauvegarder la configuration actuelle du jeu</summary>
+              <p class="muted">
+                Conservez votre pack actuel avant d’en appliquer un autre. Les
+                sauvegardes peuvent être volumineuses.
+              </p>
+              <button id="backup-current">Sauvegarder maintenant</button>
+            </details>
+            <div class="form-actions">
+              <button id="cancel-files" class="quiet">Annuler</button
+              ><button id="continue-files" class="primary">Continuer →</button>
+            </div>
           </div>
           <form id="profile-form" hidden>
+            <p class="step-label">02 / NOM DU PROFIL</p>
             <input
               id="profile-name"
-              placeholder="Nom du profil"
+              placeholder="Ex. Pack Réaliste"
               aria-label="Nom du profil"
               maxlength="64"
               required
-            /><button type="button" id="choose-folder">
-              Choisir un dossier</button
-            ><span id="folder-path"></span>
-            <div id="current-offer" hidden>
-              <p id="current-summary"></p>
-              <button id="configure-detected" type="button" class="quiet">
-                Préparer Vanilla
-              </button>
-              <button id="save-detected" type="button">
-                Sauvegarder cette configuration
-              </button>
-            </div>
-            <p id="form-error" role="alert" hidden></p>
+            />
+            <p id="save-summary" class="muted"></p>
             <div class="form-actions">
-              <button type="button" id="cancel-form" class="quiet">
-                Annuler</button
-              ><button type="submit" class="primary">Créer le profil</button>
+              <button type="button" id="back-files" class="quiet">
+                ← Fichiers</button
+              ><button type="submit" id="save-profile" class="primary">
+                Créer le profil
+              </button>
             </div>
           </form>
+          <div id="delete-confirm" hidden>
+            <p>Supprimer ce profil ?</p>
+            <p class="muted">
+              Les fichiers du jeu et les sauvegardes de restauration seront
+              conservés.
+            </p>
+            <div class="form-actions">
+              <button id="cancel-delete">Garder</button
+              ><button id="confirm-delete" class="danger">Supprimer</button>
+            </div>
+          </div>
+          <p id="panel-error" class="error-message" role="alert" hidden></p>
         </div>
       </section>
       <section id="install-panel" class="glass">
-        <button id="install-toggle" class="capsule">
-          <span class="upload symbol"></span><span>Installer des fichiers</span
+        <button id="install-toggle" class="capsule" aria-hidden="true" inert>
+          <span class="upload symbol"></span><span>Ajouter des fichiers</span
           ><span class="chevron"></span>
         </button>
         <div class="install-content">
           <div id="install-icon" class="upload hero-icon"></div>
-          <h2 id="drop-title">Déposez vos fichiers</h2>
-          <p id="drop-subtitle">Ils seront installés automatiquement.</p>
-          <button id="browse">Parcourir</button
-          ><button id="undo" class="quiet" hidden>
-            Annuler l’installation
+          <h2 id="drop-title">Votre prochain profil</h2>
+          <p id="drop-subtitle">
+            Déposez vos fichiers, même depuis plusieurs emplacements.
+          </p>
+          <button id="browse">Choisir des fichiers</button
+          ><button id="undo" class="quiet" hidden>↶ Revenir en arrière</button
+          ><button id="recover" class="quiet" hidden>
+            Récupérer l’installation
           </button>
-          <div id="conflict" hidden>
-            <p id="conflict-text"></p>
-            <details id="conflict-details">
-              <summary>Voir les fichiers concernés</summary>
-              <pre id="conflict-files"></pre>
-            </details>
-            <button id="reject" class="quiet">Annuler</button
-            ><button id="replace">Remplacer et sauvegarder</button>
-          </div>
           <details id="error-details" hidden>
             <summary>Détails</summary>
             <pre id="error-text"></pre>
           </details>
-          <button id="restore-legacy" class="quiet" hidden>
-            Restaurer les anciens fichiers</button
-          ><button id="recover" hidden>
-            Restaurer l’opération interrompue
-          </button>
         </div>
       </section>
     </main>
     <footer role="status" aria-live="polite" hidden>
-      <span id="status-dot"></span><span id="status"></span>
+      <span id="status"></span>
     </footer>
-    <div id="context-menu" role="menu" hidden></div>
     <script src="app.js"></script>
   </body>
 </html>

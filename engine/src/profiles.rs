@@ -235,10 +235,11 @@ impl Engine {
             can_update: profile.kind != ProfileKind::Base
                 && version_matches
                 && (base.is_none() || (ready && saved.is_some_and(|s| !s.partial || s.complete))),
-            can_restore: profile.kind != ProfileKind::Base
-                && saved.is_some()
-                && version_matches
-                && (ready || saved.is_some_and(|s| s.partial)),
+            can_restore: (profile.kind == ProfileKind::Package
+                || (profile.kind != ProfileKind::Base
+                    && saved.is_some()
+                    && version_matches
+                    && (ready || saved.is_some_and(|s| s.partial)))),
             files,
         })
     }

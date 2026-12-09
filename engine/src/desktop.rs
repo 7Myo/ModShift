@@ -465,6 +465,7 @@ impl Engine {
             });
             profile.entries.push(entry);
         }
+        next.undo_context = None;
         next.undo = steps.clone();
         let installed = steps.len();
         self.execute(steps, next)?;
@@ -495,6 +496,10 @@ impl Engine {
             .collect();
         let mut next = self.state.clone();
         next.undo.clear();
+        if let Some(context) = next.undo_context.take() {
+            next.managed = context.managed;
+            next.active = context.active;
+        }
         self.execute(steps, next)
     }
 }

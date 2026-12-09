@@ -99,3 +99,11 @@
 - Installation NSIS silencieuse sur clic, redémarrage et verrouillage du moteur pendant le lancement.
 - Vérification périodique discrète, fonctionnement hors ligne préservé.
 - Tests de versions, manifeste hostile, empreinte manquante, taille excessive et actions du bouton.
+
+## 1.1.0 — Profils constitués de fichiers
+- Collecte multi-emplacements, nom puis création sans écriture dans le jeu.
+- Actions explicites Appliquer, Modifier, Supprimer et retour aux fichiers.
+- Application transactionnelle, aperçu lié aux fichiers et annulation cohérente des packs.
+- Profils de base masqués sans suppression des données ; sauvegarde actuelle proposée.
+- Palette minérale, grain léger et relief des boutons, animation des deux panneaux conservée.
+- 52 tests moteur locaux et 16 tests d’interface adaptés au nouveau parcours.

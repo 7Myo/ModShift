@@ -787,6 +787,7 @@ impl Engine {
         }
         next.selected = Some(plan.target);
         if !plan.steps.is_empty() {
+            next.undo_context = None;
             next.undo = plan.steps.clone();
         }
         self.execute(plan.steps, next)

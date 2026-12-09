@@ -41,3 +41,7 @@ Refus d’une confirmation après changement de version GTA, annulation conserv�
 ## Mise à jour 1.0.1
 
 46 tests moteur locaux et 22 tests d’interface, compilation croisée Windows et audits de dépendances. Windows ajoute un test de fichier verrouillé. Tests nouveaux : version stable plus récente uniquement, origine imposée, empreinte obligatoire, téléchargement trop grand refusé, installation sur clic et code non publié sans installation. Le cycle complet NSIS de mise à jour et de redémarrage reste à vérifier sur un poste Windows réel. Le contrôle utilise l’empreinte de l’API GitHub via HTTPS ; aucune signature privée n’est configurée.
+
+## Refonte 1.1.0
+
+52 tests moteur locaux (53 Windows), 16 tests d’interface du nouveau parcours. Création sans écriture, persistance, sources multiples, application/annulation, modification du pack actif, collision avec un pack extérieur, aperçu périmé, suppression réversible et refus des destinations ambiguës sont vérifiés. Compilation croisée Windows réussie. Les captures 1.1.0 utilisent des fixtures de présentation. Les essais interactifs et en jeu restent à réaliser.
