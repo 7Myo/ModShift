@@ -216,3 +216,25 @@ test("profile names are rendered as text and reduced motion remains usable", asy
   await page.locator("#profile-toggle").click();
   await expect(page.locator("#app")).toHaveClass(/manage/);
 });
+
+test("official GitHub mark opens only the fixed owner profile", async ({
+  page,
+}) => {
+  await boot(page);
+  const button = page.getByRole("button", {
+    name: "GitHub de 7Myo, ouvrir dans le navigateur",
+  });
+  await expect(button.locator("img")).toHaveAttribute(
+    "src",
+    "assets/github-mark.svg",
+  );
+  expect(
+    await button
+      .locator("img")
+      .evaluate((img) => img.complete && img.naturalWidth > 0),
+  ).toBeTruthy();
+  await button.click();
+  await expect
+    .poll(() => page.evaluate(() => window.openedOfficial))
+    .toBe("github");
+});

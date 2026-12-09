@@ -218,7 +218,7 @@ function menu(profile, x, y) {
           state = await api("edit_profile", {
             id: profile.id,
             name: (() => {
-              const base = profile.name.slice(0, 48);
+              const base = Array.from(profile.name).slice(0, 48).join("");
               let name = base + " — copie",
                 index = 2;
               while (
@@ -327,6 +327,13 @@ async function install(paths) {
     await finishInstall(id);
   }, true);
 }
+$("#github").onclick = async () => {
+  try {
+    await tauri.core.invoke("open_official", { link: "github" });
+  } catch (error) {
+    status("Impossible d’ouvrir GitHub", true);
+  }
+};
 $("#profile-toggle").onclick = () => {
   if (!conflictProfile) manage(true);
 };

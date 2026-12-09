@@ -48,3 +48,9 @@
 - Conflits de ressources déclarées contrôlés entre nouveaux packs et packs RPF voisins reconnus.
 - Formats RAR, 7z et OIV refusés explicitement ; limite de ressources déclarées.
 - 31 tests moteur réussis. Capture de formulaire reprise après la fin de la transition.
+
+## 0.9.5 — GitHub officiel et captures
+- Bouton discret vers https://github.com/7Myo, ouvert via la commande native à URL fixe.
+- Logo officiel mark-github-16 de primer/octicons, tracé inchangé et licence conservée.
+- Focus du formulaire ajusté et duplication respectant les caractères Unicode.
+- 12 tests d’interface réussis, contrôle de compilation Windows réussi, cinq captures renouvelées et inspectées.

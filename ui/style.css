@@ -581,3 +581,32 @@ h2 {
 .profile-row:focus-within .profile-more {
   opacity: 1;
 }
+
+#github {
+  border: 0;
+  background: transparent;
+  padding: 5px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+#github:hover {
+  background: var(--hover);
+}
+#github img {
+  display: block;
+  opacity: 0.7;
+}
+#github:hover img {
+  opacity: 1;
+}
+input:focus-visible {
+  outline-offset: -2px;
+}
+@media (prefers-color-scheme: dark) {
+  #github img {
+    filter: invert(0.9);
+  }
+}
