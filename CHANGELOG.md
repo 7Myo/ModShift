@@ -12,3 +12,10 @@
 - Sélecteurs natifs, dépôt Tauri, dossiers et menus contextuels raccordés.
 - Mica Windows optionnel, repli opaque, navigation clavier et tests des deux thèmes.
 - 16 tests Rust réussis, dont 3 nouveaux tests des profils et installations directes.
+
+## 0.9.0 — Livraison Liquid Glass
+- Vérification croisée du shell Tauri pour Windows GNU réussie.
+- Tests additionnels de migration des anciens catalogues, extraction ZIP multi-fichiers, conflits et erreurs persistantes.
+- Captures claires/sombres inspectées ; ajustement du partage continu des dimensions et du nom suggéré depuis un dossier mods.
+- Suppression des anciennes ressources visuelles, formatage des sources et README réécrit.
+- Workflows de compilation Windows/NSIS et tests d’interface sur les pull requests.

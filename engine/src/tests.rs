@@ -637,3 +637,51 @@ fn direct_profile_validation_duplication_and_legacy_migration() -> Result<()> {
     assert_eq!(reopened.state.selected.as_deref(), Some(id.as_str()));
     Ok(())
 }
+
+#[test]
+fn direct_zip_multi_file_install_and_safe_target_validation() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let folder = f.temp.path().join("mods");
+    fs::create_dir(&folder)?;
+    f.engine
+        .edit_profile(None, "Archive", Some(&folder), false)?;
+    let id = f.engine.state.selected.clone().unwrap();
+    let archive = f.temp.path().join("pack.zip");
+    let mut zip = ZipWriter::new(File::create(&archive)?);
+    zip.start_file("textures/a.ytd", SimpleFileOptions::default())?;
+    zip.write_all(b"texture")?;
+    zip.start_file("readme.txt", SimpleFileOptions::default())?;
+    zip.write_all(b"instructions")?;
+    zip.finish()?;
+    f.engine.preview_import(&[archive])?;
+    let result = serde_json::to_value(f.engine.install_direct(&id, false)?)?;
+    assert_eq!(result["installed"], 2);
+    assert_eq!(fs::read(folder.join("textures/a.ytd"))?, b"texture");
+    f.engine.undo_direct()?;
+    assert!(!folder.join("textures/a.ytd").exists());
+    assert!(!folder.join("readme.txt").exists());
+    let target = f.temp.path().join("file.txt");
+    fs::write(&target, b"not a folder")?;
+    assert!(f
+        .engine
+        .edit_profile(None, "Invalid", Some(&target), false)
+        .is_err());
+    Ok(())
+}
+
+#[test]
+fn reads_pre_glass_catalog_without_new_fields() -> Result<()> {
+    let f = Fixture::new()?;
+    let data = f.data.clone();
+    drop(f.engine);
+    let path = data.join("state.json");
+    let mut old: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
+    old.as_object_mut().unwrap().remove("selected");
+    old.as_object_mut().unwrap().remove("undo");
+    fs::write(path, serde_json::to_vec(&old)?)?;
+    let engine = Engine::open(&data)?;
+    assert_eq!(engine.state.installations.len(), 3);
+    assert!(engine.state.selected.is_none());
+    assert!(engine.state.undo.is_empty());
+    Ok(())
+}
