@@ -1,0 +1,66 @@
+name: Publish release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag
+        required: true
+        default: v0.9.0
+        type: string
+      run_id:
+        description: Successful Windows workflow run containing the installer
+        required: true
+        default: '48297934470'
+        type: string
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ inputs.tag }}
+      SOURCE_RUN: ${{ inputs.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify build provenance and release source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          git rev-parse --verify "refs/tags/$RELEASE_TAG"
+          gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN" > "$RUNNER_TEMP/build.json"
+          jq -e --arg repo "$GH_REPO" '.conclusion == "success" and .event != "pull_request_target" and .path == ".github/workflows/windows.yml" and .repository.full_name == $repo and .head_repository.full_name == $repo' "$RUNNER_TEMP/build.json"
+          SOURCE_SHA=$(jq -r .head_sha "$RUNNER_TEMP/build.json")
+          git diff --exit-code "$SOURCE_SHA" "refs/tags/$RELEASE_TAG" -- Cargo.toml Cargo.lock engine src-tauri ui package.json package-lock.json
+          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = true
+      - uses: actions/download-artifact@v4
+        with:
+          name: ModShift-Windows-x64
+          path: release-assets
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify installer and prepare checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=${RELEASE_TAG#v}
+          INSTALLER="ModShift_${VERSION}_x64-setup.exe"
+          test -f "release-assets/$INSTALLER"
+          test "$(find release-assets -type f | wc -l)" -eq 1
+          file "release-assets/$INSTALLER" | grep 'Nullsoft Installer'
+          cd release-assets
+          sha256sum "$INSTALLER" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Upload assets and publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=${RELEASE_TAG#v}
+          gh release upload "$RELEASE_TAG" "release-assets/ModShift_${VERSION}_x64-setup.exe" release-assets/SHA256SUMS.txt --clobber
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+          gh release view "$RELEASE_TAG" --json url,assets
