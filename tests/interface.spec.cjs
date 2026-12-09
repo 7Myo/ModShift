@@ -175,6 +175,7 @@ test("empty state leads directly back to profile creation", async ({
   );
   await page.locator("#browse").click();
   await expect(page.locator("#profile-form")).toBeVisible();
+  await page.waitForTimeout(400);
   await page.screenshot({ path: "artifacts/create-profile.png" });
 });
 test("profile validation preserves the form and entered name", async ({

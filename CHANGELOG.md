@@ -41,3 +41,10 @@
 - Actions désactivées pendant une écriture, sans bloquer la fenêtre ni confondre sélection et progression.
 - Duplication avec nom disponible, sélection immédiate et conservation de la destination d’annulation après un changement de dossier.
 - 23 tests moteur et 11 tests d’interface réussis ; nouvelles captures inspectées.
+
+## 0.9.4 — Scénarios de mods synthétiques
+- 18 scénarios réels sur disque couvrant tracers, bloodfx, armes, sons, graphismes et textures dans trois arborescences de jeu.
+- Routage des packs FiveM reconnus vers mods à la racine du client ; refus des destinations de jeu incompatibles.
+- Conflits de ressources déclarées contrôlés entre nouveaux packs et packs RPF voisins reconnus.
+- Formats RAR, 7z et OIV refusés explicitement ; limite de ressources déclarées.
+- 31 tests moteur réussis. Capture de formulaire reprise après la fin de la transition.

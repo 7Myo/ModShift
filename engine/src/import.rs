@@ -45,6 +45,7 @@ impl Draft {
             root: temp.path(),
             files: Vec::new(),
             bytes: 0,
+            claims: 0,
         };
         for source in sources {
             builder.add_source(&paths::root(source)?)?;
@@ -61,6 +62,7 @@ struct DraftBuilder<'a> {
     root: &'a Path,
     files: Vec<Candidate>,
     bytes: u64,
+    claims: usize,
 }
 
 impl DraftBuilder<'_> {
@@ -199,6 +201,11 @@ impl DraftBuilder<'_> {
         file.flush()?;
         drop(file);
         let rule = catalog::inspect(name, &path)?;
+        self.claims += rule.claims.len();
+        ensure!(
+            self.claims <= 100_000,
+            "Trop de ressources déclarées dans cet import."
+        );
         self.files.push(Candidate {
             id,
             source: source.into(),

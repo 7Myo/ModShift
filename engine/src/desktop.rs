@@ -157,6 +157,120 @@ impl Engine {
             .draft
             .as_ref()
             .context("Déposez à nouveau vos fichiers.")?;
+        for file in &draft.candidates {
+            let extension = file
+                .name
+                .rsplit('.')
+                .next()
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            ensure!(!matches!(extension.as_str(), "rar" | "7z" | "oiv"), "Format non pris en charge : {}. Décompressez le pack ou utilisez son outil dédié avant l’import.", file.name);
+        }
+        let detected = detect::validate(&folder)
+            .or_else(|error| {
+                if folder
+                    .file_name()
+                    .is_some_and(|n| n.eq_ignore_ascii_case("mods"))
+                {
+                    detect::validate(folder.parent().context("Dossier parent absent.")?)
+                } else {
+                    Err(error)
+                }
+            })
+            .ok()
+            .map(|(game, root)| Installation {
+                id: String::new(),
+                game,
+                root,
+            });
+        let client = detected.as_ref().filter(|i| i.game == Game::FiveM);
+        if let Some(client) = client {
+            detect::supports_client_mods(client)?;
+        }
+        let mut claimed = BTreeMap::new();
+        for file in &draft.candidates {
+            if let Some(game) = file.rule.game {
+                ensure!(
+                    detected.as_ref().is_none_or(|i| i.game == game),
+                    "Ce pack client FiveM ne correspond pas au dossier de jeu choisi."
+                );
+            }
+            for claim in &file.rule.claims {
+                ensure!(claimed.insert(claim.clone(), file.name.clone()).is_none(), "Deux packs de cet import déclarent la même ressource : {}. Installez un seul pack à la fois.", file.name);
+            }
+        }
+        let direct_relative = |file: &crate::import::Candidate| -> Result<String> {
+            if client.is_some_and(|i| paths::equivalent(&i.root, &folder))
+                && file.rule.game == Some(Game::FiveM)
+            {
+                paths::relative(
+                    file.rule
+                        .destination
+                        .as_deref()
+                        .context("Destination du pack client absente.")?,
+                )
+            } else {
+                paths::relative(&file.name)
+            }
+        };
+        let incoming_paths: BTreeSet<_> = draft
+            .candidates
+            .iter()
+            .map(|file| paths::target(&folder, &direct_relative(file)?))
+            .collect::<Result<_>>()?;
+        let parents: BTreeSet<_> = draft
+            .candidates
+            .iter()
+            .filter(|file| !file.rule.claims.is_empty())
+            .map(|file| -> Result<PathBuf> {
+                Ok(paths::target(&folder, &direct_relative(file)?)?
+                    .parent()
+                    .context("Dossier parent absent.")?
+                    .to_owned())
+            })
+            .collect::<Result<_>>()?;
+        for parent in parents {
+            if !parent.exists() {
+                continue;
+            }
+            let mut scanned = 0;
+            for entry in fs::read_dir(parent)? {
+                let entry = entry?;
+                scanned += 1;
+                ensure!(
+                    scanned <= 6000,
+                    "Trop de fichiers pour vérifier les conflits de packs."
+                );
+                let path = entry.path();
+                if incoming_paths
+                    .iter()
+                    .any(|incoming| paths::equivalent(incoming, &path))
+                    || !path
+                        .extension()
+                        .is_some_and(|ext| ext.eq_ignore_ascii_case("rpf"))
+                {
+                    continue;
+                }
+                let metadata = fs::symlink_metadata(&path)?;
+                paths::require_plain(&metadata, &path)?;
+                if metadata.is_dir() {
+                    continue;
+                }
+                ensure!(
+                    metadata.is_file(),
+                    "Type de fichier refusé pour un pack : {}",
+                    path.display()
+                );
+                let existing = crate::catalog::inspect(
+                    entry
+                        .file_name()
+                        .to_str()
+                        .context("Nom de pack invalide.")?,
+                    &path,
+                )?;
+                ensure!(!existing.claims.iter().any(|claim| claimed.contains_key(claim)), "Un pack installé déclare déjà cette ressource : {}. Retirez le pack en conflit ou annulez sa dernière installation.", path.display());
+            }
+        }
         let prefix = format!("folder-{id}");
         let installation = self
             .state
@@ -174,7 +288,7 @@ impl Engine {
         let mut duplicates = 0;
         let mut fingerprint = Vec::new();
         for file in &draft.candidates {
-            let relative = paths::relative(&file.name)?;
+            let relative = direct_relative(file)?;
             ensure!(
                 seen.insert(relative.to_lowercase()),
                 "Plusieurs fichiers ciblent {relative}."

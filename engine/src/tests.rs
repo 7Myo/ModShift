@@ -785,3 +785,161 @@ fn changing_profile_folder_keeps_undo_bound_to_original_folder() -> Result<()> {
     assert!(!f.legacy.join("a.ytd").exists());
     Ok(())
 }
+
+fn synthetic_rpf(marker: &str) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for value in [0x52504637_u32, 1, 1, 0, 0, 0x7fffff00, 1, 0] {
+        bytes.extend(value.to_le_bytes());
+    }
+    bytes.push(0);
+    bytes.extend(marker.as_bytes());
+    bytes
+}
+
+fn mod_matrix_case(category: &str, gta_destination: &str, asset: &str) -> Result<()> {
+    for game in [Game::FiveM, Game::Legacy, Game::Enhanced] {
+        let mut f = Fixture::new()?;
+        let root = match game {
+            Game::FiveM => f.fivem.clone(),
+            Game::Legacy => f.legacy.clone(),
+            Game::Enhanced => f.enhanced.clone(),
+        };
+        let executable = match game {
+            Game::FiveM => "CitizenFX.ini",
+            Game::Legacy => "GTA5.exe",
+            Game::Enhanced => "GTA5_Enhanced.exe",
+        };
+        let executable_before = fs::read(root.join(executable))?;
+        let vanilla = root.join("update/update.rpf");
+        fs::create_dir_all(vanilla.parent().unwrap())?;
+        let vanilla_bytes = synthetic_rpf("vanilla game data");
+        fs::write(&vanilla, &vanilla_bytes)?;
+        fs::create_dir_all(root.join("profiles"))?;
+        fs::write(root.join("profiles/SGTA50000"), b"personal save")?;
+        let destination = if game == Game::FiveM {
+            format!("mods/{category}.rpf")
+        } else {
+            gta_destination.to_owned()
+        };
+        let target = root.join(&destination);
+        fs::create_dir_all(target.parent().unwrap())?;
+        let original = synthetic_rpf("previous mod");
+        fs::write(&target, &original)?;
+        let incoming = if game == Game::FiveM {
+            rpf_fixture(category, category, asset)
+        } else {
+            synthetic_rpf(category)
+        };
+        let zip_path = f.temp.path().join(format!("{category}.zip"));
+        let mut zip = ZipWriter::new(File::create(&zip_path)?);
+        zip.start_file(&destination, SimpleFileOptions::default())?;
+        zip.write_all(&incoming)?;
+        let extra = format!("ModShift/{category}.txt");
+        zip.start_file(&extra, SimpleFileOptions::default())?;
+        zip.write_all(b"Synthetic fixture. No copyrighted game content.")?;
+        zip.finish()?;
+        f.engine.edit_profile(None, category, Some(&root), false)?;
+        let id = f.engine.state.selected.clone().unwrap();
+        f.engine.preview_import(std::slice::from_ref(&zip_path))?;
+        let preview = serde_json::to_value(f.engine.install_direct(&id, false)?)?;
+        assert_eq!(preview["installed"], 0, "{category} {game:?}");
+        assert_eq!(fs::read(&target)?, original);
+        assert_eq!(preview["conflicts"].as_array().unwrap().len(), 1);
+        let installed = serde_json::to_value(f.engine.install_direct(&id, true)?)?;
+        assert_eq!(installed["installed"], 2);
+        assert_eq!(fs::read(&target)?, incoming);
+        assert_eq!(paths::hash(&target)?, Some(f.engine.store_file(&target)?));
+        f.engine.preview_import(&[zip_path])?;
+        let duplicates = serde_json::to_value(f.engine.install_direct(&id, false)?)?;
+        assert_eq!(duplicates["duplicates"], 2);
+        drop(f.engine);
+        let mut engine = Engine::open(&f.data)?;
+        assert_eq!(engine.state.selected.as_deref(), Some(id.as_str()));
+        engine.undo_direct()?;
+        assert_eq!(fs::read(&target)?, original);
+        assert!(!root.join(&extra).exists());
+        assert_eq!(fs::read(&vanilla)?, vanilla_bytes);
+        assert_eq!(fs::read(root.join(executable))?, executable_before);
+        assert_eq!(fs::read(root.join("profiles/SGTA50000"))?, b"personal save");
+        println!("PASS {category} {game:?}: conflict, install, exact bytes, duplicate, restart, undo, vanilla and save preserved");
+    }
+    Ok(())
+}
+
+#[test]
+fn matrix_tracer_pack() -> Result<()> {
+    mod_matrix_case("tracers", "mods/update/update.rpf", "tracerfx.ytd")
+}
+#[test]
+fn matrix_bloodfx_pack() -> Result<()> {
+    mod_matrix_case("bloodfx", "mods/update/update.rpf", "bloodfx.ytd")
+}
+#[test]
+fn matrix_weapon_replacement() -> Result<()> {
+    mod_matrix_case("weapons", "mods/x64e.rpf", "weapons.ytd")
+}
+#[test]
+fn matrix_sound_pack() -> Result<()> {
+    mod_matrix_case(
+        "soundpack",
+        "mods/x64/audio/sfx/WEAPONS_PLAYER.rpf",
+        "audio/weapons.awc",
+    )
+}
+#[test]
+fn matrix_graphics_pack() -> Result<()> {
+    mod_matrix_case("graphics", "mods/update/update.rpf", "visual.ytd")
+}
+#[test]
+fn matrix_texture_pack() -> Result<()> {
+    mod_matrix_case("textures", "mods/x64v.rpf", "texture.ytd")
+}
+
+#[test]
+fn client_pack_is_routed_to_fivem_mods_and_conflicting_assets_are_rejected() -> Result<()> {
+    let mut f = Fixture::new()?;
+    f.engine
+        .edit_profile(None, "FiveM", Some(&f.fivem), false)?;
+    let id = f.engine.state.selected.clone().unwrap();
+    let first = f.temp.path().join("tracers.rpf");
+    let second = f.temp.path().join("other-tracers.rpf");
+    write_fivem(&first, "first", "tracers", "tracer.ytd")?;
+    write_fivem(&second, "second", "tracers2", "tracer.ytd")?;
+    f.engine.preview_import(&[first.clone(), second])?;
+    assert!(f.engine.install_direct(&id, false).is_err());
+    assert!(!f.fivem.join("mods/tracers.rpf").exists());
+    f.engine.preview_import(std::slice::from_ref(&first))?;
+    f.engine.install_direct(&id, false)?;
+    assert_eq!(
+        fs::read(f.fivem.join("mods/tracers.rpf"))?,
+        fs::read(&first)?
+    );
+    assert!(!f.fivem.join("tracers.rpf").exists());
+    let conflicting = f.temp.path().join("conflicting.rpf");
+    write_fivem(&conflicting, "second", "conflict", "tracer.ytd")?;
+    f.engine.preview_import(&[conflicting])?;
+    assert!(f.engine.install_direct(&id, false).is_err());
+    assert!(!f.fivem.join("mods/conflicting.rpf").exists());
+    f.engine.undo_direct()?;
+    f.engine
+        .edit_profile(Some(&id), "GTA", Some(&f.legacy), false)?;
+    f.engine.preview_import(&[first])?;
+    assert!(f.engine.install_direct(&id, false).is_err());
+    Ok(())
+}
+
+#[test]
+fn unsupported_installers_are_not_reported_as_successful_installs() -> Result<()> {
+    let mut f = Fixture::new()?;
+    f.engine
+        .edit_profile(None, "Mods", Some(&f.legacy), false)?;
+    let id = f.engine.state.selected.clone().unwrap();
+    for extension in ["rar", "7z", "oiv"] {
+        let source = f.temp.path().join(format!("pack.{extension}"));
+        fs::write(&source, b"unsupported archive fixture")?;
+        f.engine.preview_import(std::slice::from_ref(&source))?;
+        assert!(f.engine.install_direct(&id, false).is_err());
+        assert!(!f.legacy.join(source.file_name().unwrap()).exists());
+    }
+    Ok(())
+}
