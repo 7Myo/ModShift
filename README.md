@@ -1,16 +1,18 @@
-# ModShift 1.1.0
+# ModShift 1.1.1
 
 Une fenêtre, deux panneaux. Créez des packs de fichiers, puis appliquez-les à votre jeu.
 
-**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.1.0/ModShift_1.1.0_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.1.0) · [GitHub de 7Myo](https://github.com/7Myo)
+**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.1.1/ModShift_1.1.1_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.1.1) · [GitHub de 7Myo](https://github.com/7Myo)
 
-![Profils](docs/screenshots/v1.1.0/dark-details.png)
+![Profils](docs/screenshots/v1.1.1/dark-details.png)
+
+[Galerie de captures actualisées](docs/screenshots/v1.1.1/README.md).
 
 ## Créer un profil
 
 1. Cliquez sur **Choisir des fichiers** ou **Nouveau profil**. Vous pouvez aussi déposer vos fichiers.
 2. Ajoutez vos fichiers depuis plusieurs emplacements. Répétez les sélections ou les dépôts ; retirez une source avec × si nécessaire.
-3. Vérifiez le jeu détecté, puis cliquez sur **Continuer**. Si plusieurs jeux sont présents, choisissez celui auquel le pack est destiné.
+3. Cliquez sur **Continuer**, vérifiez le jeu détecté, puis continuez vers le nom du profil. Si plusieurs jeux sont présents, choisissez celui auquel le pack est destiné.
 4. Donnez un nom au profil, puis cliquez sur **Créer le profil**.
 5. Cliquez sur **Appliquer**, consultez les changements, puis confirmez.
 
@@ -50,7 +52,7 @@ Profils et sauvegardes persistent dans `%LOCALAPPDATA%/org.modshift.desktop`. Il
 
 Les limites d’import sont de 100 sources, 6 000 fichiers, 4 Gio au total et 2 Gio par fichier. Les chemins, archives, liens et empreintes sont contrôlés. Les sauvegardes ne sont pas purgées automatiquement.
 
-52 tests moteur locaux et 16 tests d’interface couvrent le parcours actuel ; Windows ajoute le test de fichier verrouillé. Les anciens scénarios de sécurité et de restauration restent dans la suite moteur. Les tests utilisent des fichiers synthétiques sur disque, pas les fichiers propriétaires des jeux. Les captures utilisent l’interface locale avec un adaptateur IPC de test. [Validation et limites](VALIDATION.md).
+52 tests moteur locaux et 18 tests d’interface couvrent le parcours actuel ; Windows ajoute le test de fichier verrouillé. Les anciens scénarios de sécurité et de restauration restent dans la suite moteur. Les tests utilisent des fichiers synthétiques sur disque, pas les fichiers propriétaires des jeux. Les captures utilisent l’interface locale avec un adaptateur IPC de test. [Validation et limites](VALIDATION.md).
 
 ## Développement
 
@@ -65,3 +67,7 @@ npm run build -- --ci
 ```
 
 Open source sous [licence MIT](LICENSE). Cette licence ne couvre pas les fichiers propriétaires des jeux. Le logo B et les deux panneaux animés sont conservés.
+
+## Navigation sans défilement
+
+Les panneaux ne défilent pas. Les longues listes utilisent les boutons précédent/suivant et adaptent le nombre de lignes à la fenêtre. Un fichier ouvre ses informations dans une vue dédiée ; les longs chemins et messages restent accessibles par pages. Les étapes Fichiers, Destination, Nom et Confirmation gardent leurs boutons visibles. La fenêtre reste redimensionnable, avec un minimum de 390 × 350 pixels logiques.

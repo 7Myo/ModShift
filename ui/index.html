@@ -67,16 +67,13 @@
               hidden
             />
             <div id="file-list"></div>
-            <div id="restore-preview" hidden>
-              <p id="restore-summary"></p>
-              <details>
-                <summary>Voir les fichiers concernés</summary>
-                <pre id="restore-files"></pre>
-              </details>
-              <div class="form-actions">
-                <button id="cancel-apply" class="quiet">Retour</button
-                ><button id="confirm-apply" class="primary">Appliquer</button>
-              </div>
+          </div>
+          <div id="restore-preview" hidden>
+            <p id="restore-summary"></p>
+            <div id="restore-files"></div>
+            <div class="form-actions">
+              <button id="cancel-apply" class="quiet">Retour</button
+              ><button id="confirm-apply" class="primary">Appliquer</button>
             </div>
           </div>
           <div id="file-step" hidden>
@@ -86,22 +83,57 @@
               ><span id="source-count" class="muted">Aucun fichier</span>
             </div>
             <div id="source-list"></div>
+            <div class="form-actions">
+              <button id="cancel-files" class="quiet">Annuler</button
+              ><button id="continue-files" class="primary">Continuer →</button>
+            </div>
+          </div>
+          <div id="target-step" hidden>
             <label class="target-label" for="target-game">Installer dans</label
             ><select id="target-game" aria-label="Jeu de destination"></select
             ><button id="locate-game" class="quiet" hidden>
               Localiser le jeu
             </button>
-            <details id="backup-offer">
-              <summary>Sauvegarder la configuration actuelle du jeu</summary>
-              <p class="muted">
-                Conservez votre pack actuel avant d’en appliquer un autre. Les
-                sauvegardes peuvent être volumineuses.
-              </p>
-              <button id="backup-current">Sauvegarder maintenant</button>
-            </details>
+            <div id="backup-offer">
+              <button id="show-backup" class="quiet">
+                Sauvegarder la configuration actuelle
+              </button>
+            </div>
             <div class="form-actions">
-              <button id="cancel-files" class="quiet">Annuler</button
-              ><button id="continue-files" class="primary">Continuer →</button>
+              <button id="back-sources" class="quiet">← Fichiers</button
+              ><button id="continue-target" class="primary">Continuer →</button>
+            </div>
+          </div>
+          <div id="backup-step" hidden>
+            <p>
+              Conservez la configuration actuelle avant d’appliquer un pack.
+            </p>
+            <p class="muted">
+              La copie exclut les données personnelles et peut être volumineuse.
+            </p>
+            <div class="form-actions">
+              <button id="back-backup" class="quiet">Retour</button
+              ><button id="backup-current" class="primary">Sauvegarder</button>
+            </div>
+          </div>
+          <div id="file-inspector" hidden>
+            <p id="inspector-label" class="step-label"></p>
+            <p id="inspector-value"></p>
+            <div class="page-nav">
+              <button
+                id="inspect-prev"
+                class="quiet"
+                aria-label="Détail précédent"
+              >
+                ‹</button
+              ><span id="inspect-page"></span
+              ><button
+                id="inspect-next"
+                class="quiet"
+                aria-label="Détail suivant"
+              >
+                ›
+              </button>
             </div>
           </div>
           <form id="profile-form" hidden>
@@ -115,8 +147,7 @@
             />
             <p id="save-summary" class="muted"></p>
             <div class="form-actions">
-              <button type="button" id="back-files" class="quiet">
-                ← Fichiers</button
+              <button type="button" id="back-files" class="quiet">← Jeu</button
               ><button type="submit" id="save-profile" class="primary">
                 Créer le profil
               </button>
@@ -133,7 +164,10 @@
               ><button id="confirm-delete" class="danger">Supprimer</button>
             </div>
           </div>
-          <p id="panel-error" class="error-message" role="alert" hidden></p>
+          <div id="panel-error" class="error-message" role="alert" hidden>
+            <span id="panel-error-text"></span
+            ><button id="show-error" class="quiet">Détails</button>
+          </div>
         </div>
       </section>
       <section id="install-panel" class="glass">
@@ -152,10 +186,9 @@
           ><button id="recover" class="quiet" hidden>
             Récupérer l’installation
           </button>
-          <details id="error-details" hidden>
-            <summary>Détails</summary>
-            <pre id="error-text"></pre>
-          </details>
+          <button id="error-details" class="quiet" hidden>
+            Détails de l’erreur
+          </button>
         </div>
       </section>
     </main>

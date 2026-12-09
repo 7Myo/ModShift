@@ -107,3 +107,9 @@
 - Profils de base masqués sans suppression des données ; sauvegarde actuelle proposée.
 - Palette minérale, grain léger et relief des boutons, animation des deux panneaux conservée.
 - 52 tests moteur locaux et 16 tests d’interface adaptés au nouveau parcours.
+
+## 1.1.1 — Navigation sans défilement
+- Listes paginées selon la hauteur disponible, y compris les longues collections.
+- Destination, sauvegarde et confirmation dans des étapes dédiées.
+- Détails et textes longs accessibles par pages, sans barre de défilement.
+- 18 tests d’interface, dont contrôles de débordement à 390 × 350, 540 × 460 et 800 × 600.

@@ -45,3 +45,7 @@ Refus d’une confirmation après changement de version GTA, annulation conserv�
 ## Refonte 1.1.0
 
 52 tests moteur locaux (53 Windows), 16 tests d’interface du nouveau parcours. Création sans écriture, persistance, sources multiples, application/annulation, modification du pack actif, collision avec un pack extérieur, aperçu périmé, suppression réversible et refus des destinations ambiguës sont vérifiés. Compilation croisée Windows réussie. Les captures 1.1.0 utilisent des fixtures de présentation. Les essais interactifs et en jeu restent à réaliser.
+
+## Navigation 1.1.1
+
+18 tests d’interface vérifient les étapes et leur absence de débordement, la pagination des longues listes et les commandes aux trois tailles 390 × 350, 540 × 460 et 800 × 600. Compilation croisée Windows réussie. Le moteur de la 1.1.0 est conservé. Captures actualisées dans docs/screenshots/v1.1.1.

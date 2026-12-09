@@ -156,6 +156,7 @@ async function newFiles(page) {
 async function create(page) {
   await newFiles(page);
   await page.locator("#continue-files").click();
+  await page.locator("#continue-target").click();
   await page.locator("#profile-name").fill("Mon pack");
   await page.locator("#save-profile").click();
   await expect(page.locator("#panel-title")).toHaveText("Mon pack");
@@ -174,6 +175,7 @@ for (const scheme of ["light", "dark"])
     });
     await expect(page.locator("#profile-name")).toBeHidden();
     await page.locator("#continue-files").click();
+    await page.locator("#continue-target").click();
     await page.locator("#profile-name").fill("Pack Réaliste");
     await page.screenshot({ path: `artifacts/${scheme}-name.png` });
     await page.locator("#save-profile").click();
@@ -223,17 +225,29 @@ test("back preserves selected files and name, extra drops add sources", async ({
   await boot(page);
   await newFiles(page);
   await page.locator("#continue-files").click();
+  await page.locator("#continue-target").click();
   await page.locator("#profile-name").fill("Mon nom");
   await page.locator("#back-files").click();
+  await page.locator("#back-sources").click();
   await page.evaluate(() =>
     window.testDrop({ payload: { type: "drop", paths: ["E:\\extra.rpf"] } }),
   );
   await expect(page.locator("#source-count")).toHaveText("3 fichiers");
+  while (
+    !(await page
+      .getByRole("button", { name: "Retirer extra.rpf", exact: true })
+      .isVisible())
+  )
+    await page
+      .getByRole("button", { name: "Page suivante", exact: true })
+      .filter({ visible: true })
+      .click();
   await page
     .getByRole("button", { name: "Retirer extra.rpf", exact: true })
     .click();
   await expect(page.locator("#source-count")).toHaveText("2 fichiers");
   await page.locator("#continue-files").click();
+  await page.locator("#continue-target").click();
   await expect(page.locator("#profile-name")).toHaveValue("Mon nom");
 });
 test("editing changes stored files without applying", async ({ page }) => {
@@ -245,6 +259,7 @@ test("editing changes stored files without applying", async ({ page }) => {
   await page.locator("#edit-profile").click();
   await expect(page.locator("#source-count")).toHaveText("2 fichiers");
   await page.locator("#continue-files").click();
+  await page.locator("#continue-target").click();
   await expect(page.locator("#save-profile")).toHaveText("Enregistrer");
   await page.locator("#profile-name").fill("Pack modifié");
   await page.locator("#save-profile").click();
@@ -275,7 +290,8 @@ test("current game backup is optional and available during file collection", asy
 }) => {
   await boot(page);
   await newFiles(page);
-  await page.locator("#backup-offer summary").click();
+  await page.locator("#continue-files").click();
+  await page.locator("#show-backup").click();
   await page.locator("#backup-current").click();
   await expect(page.locator("#status")).toHaveText(
     "Configuration actuelle sauvegardée",
@@ -289,13 +305,15 @@ test("inventory shows paths and evidence safely", async ({ page }) => {
   await page
     .getByRole("button", { name: "Pack Réaliste", exact: true })
     .click();
-  await page.locator(".mod-entry summary").first().click();
-  await expect(page.locator(".mod-entry").first()).toContainText(
-    "assembly.xml",
-  );
-  await expect(page.locator(".mod-entry").first()).toContainText(
-    "C:\\FiveM.app",
-  );
+  await page.locator(".file-row").first().click();
+  while (
+    (await page.locator("#inspector-label").textContent()) !== "Destination"
+  )
+    await page.locator("#inspect-next").click();
+  await expect(page.locator("#inspector-value")).toContainText("C:\\FiveM.app");
+  while ((await page.locator("#inspector-label").textContent()) !== "Source")
+    await page.locator("#inspect-next").click();
+  await expect(page.locator("#inspector-value")).toContainText("assembly.xml");
   await page.screenshot({ path: "artifacts/file-evidence.png" });
 });
 test("unresolved errors persist without empty created profile", async ({
@@ -304,6 +322,7 @@ test("unresolved errors persist without empty created profile", async ({
   await boot(page, "save-error");
   await newFiles(page);
   await page.locator("#continue-files").click();
+  await page.locator("#continue-target").click();
   await page.locator("#profile-name").fill("Ambigu");
   await page.locator("#save-profile").click();
   await expect(page.locator("#panel-error")).toContainText(
@@ -318,8 +337,16 @@ test("two panels morph simultaneously and remain usable at minimum size", async 
   const before = await page.locator("#profiles-panel").boundingBox();
   await page.locator("#profile-toggle").click();
   await page.waitForTimeout(170);
-  const top = await page.locator("#profiles-panel").boundingBox(),
-    bottom = await page.locator("#install-panel").boundingBox();
+  const { top, bottom } = await page.evaluate(() => ({
+    top: document
+      .querySelector("#profiles-panel")
+      .getBoundingClientRect()
+      .toJSON(),
+    bottom: document
+      .querySelector("#install-panel")
+      .getBoundingClientRect()
+      .toJSON(),
+  }));
   expect(top.height).toBeGreaterThan(before.height + 10);
   expect(Math.abs(bottom.y - top.y - top.height - 12)).toBeLessThan(2);
   await page
@@ -370,4 +397,85 @@ test("reduced motion is respected and idle status is absent", async ({
       .locator("#profiles-panel")
       .evaluate((e) => getComputedStyle(e).transitionDuration),
   ).toBe("0s");
+});
+
+async function assertNoScroll(page) {
+  const problems = await page.evaluate(() =>
+    Array.from(
+      document.querySelectorAll(
+        ".profile-content,#profile-tools,#file-step,#target-step,#profile-form,#file-inspector,#restore-preview,.page-items",
+      ),
+    )
+      .filter(
+        (e) =>
+          e.getBoundingClientRect().height > 0 &&
+          getComputedStyle(e).visibility !== "hidden" &&
+          e.scrollHeight > e.clientHeight + 2,
+      )
+      .map((e) => ({
+        id: e.id || e.className,
+        height: e.clientHeight,
+        content: e.scrollHeight,
+      })),
+  );
+  expect(problems).toEqual([]);
+}
+test("all creation steps and details fit without scroll at supported sizes", async ({
+  page,
+}) => {
+  await boot(page);
+  for (const [width, height] of [
+    [540, 460],
+    [390, 350],
+    [800, 600],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await newFiles(page);
+    await page.waitForTimeout(400);
+    await assertNoScroll(page);
+    await expect(page.locator("#continue-files")).toBeInViewport();
+    await page.screenshot({ path: `artifacts/no-scroll-files-${width}.png` });
+    await page.locator("#continue-files").click();
+    await assertNoScroll(page);
+    await expect(page.locator("#continue-target")).toBeInViewport();
+    await page.locator("#continue-target").click();
+    await page.locator("#profile-name").fill("Profil " + width);
+    await assertNoScroll(page);
+    await page.locator("#save-profile").click();
+    await assertNoScroll(page);
+    await page.locator(".file-row").first().click();
+    await assertNoScroll(page);
+    await page.locator("#install-toggle").click();
+  }
+});
+test("long file collections use pages instead of hidden content", async ({
+  page,
+}) => {
+  await boot(page);
+  await page.setViewportSize({ width: 390, height: 350 });
+  await page.evaluate(() =>
+    window.testDrop({
+      payload: {
+        type: "drop",
+        paths: Array.from({ length: 18 }, (_, i) => `C:\\packs\\file${i}.rpf`),
+      },
+    }),
+  );
+  await expect(page.locator("#source-count")).toHaveText("18 fichiers");
+  await page.waitForTimeout(400);
+  await assertNoScroll(page);
+  while (
+    await page
+      .getByRole("button", { name: "Page suivante", exact: true })
+      .filter({ visible: true })
+      .isEnabled()
+  )
+    await page
+      .getByRole("button", { name: "Page suivante", exact: true })
+      .filter({ visible: true })
+      .click();
+  await expect(
+    page.getByRole("button", { name: "Retirer file17.rpf", exact: true }),
+  ).toBeVisible();
+  await assertNoScroll(page);
 });

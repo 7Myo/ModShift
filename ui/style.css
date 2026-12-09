@@ -273,7 +273,7 @@ p {
 #profile-tools,
 #file-step,
 #profile-form {
-  overflow: auto;
+  overflow: hidden;
   min-height: 0;
   flex: 1;
   padding: 0 2px 4px;
@@ -351,7 +351,7 @@ p {
 #source-list {
   margin-top: 8px;
   max-height: 115px;
-  overflow: auto;
+  overflow: hidden;
 }
 .source-row {
   display: flex;
@@ -465,7 +465,7 @@ dd {
 }
 pre {
   max-height: 110px;
-  overflow: auto;
+  overflow: hidden;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 10px;
@@ -480,12 +480,12 @@ pre {
   font-size: 11px;
 }
 #delete-confirm {
-  overflow: auto;
+  overflow: hidden;
 }
 .error-message {
   color: #996853;
   font-size: 11px;
-  overflow: auto;
+  overflow: hidden;
   max-height: 70px;
   flex-shrink: 0;
 }
@@ -707,5 +707,249 @@ footer[hidden] {
   .glass {
     backdrop-filter: none;
     background: Canvas;
+  }
+}
+.profile-content {
+  gap: 10px;
+}
+#profile-list,
+#profile-tools,
+#file-step,
+#target-step,
+#backup-step,
+#profile-form,
+#file-inspector,
+#restore-preview {
+  overflow: hidden;
+  min-height: 0;
+  flex: 1;
+  padding: 0 2px;
+}
+#profile-list,
+#source-list,
+#file-list,
+#restore-files {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+#profile-tools,
+#file-step,
+#target-step,
+#backup-step,
+#profile-form,
+#file-inspector,
+#restore-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+#source-list,
+#file-list,
+#restore-files {
+  flex: 1;
+  max-height: none;
+  margin: 0;
+}
+#file-step > .step-label {
+  display: none;
+}
+#profile-list {
+  flex: 1;
+}
+#file-step .file-actions {
+  flex-shrink: 0;
+}
+#profile-step .form-actions,
+.form-actions {
+  margin-top: auto;
+  padding-top: 5px;
+  flex-shrink: 0;
+}
+.page-items {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.page-nav {
+  height: 24px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.page-nav button {
+  padding: 0 9px;
+  font-size: 18px;
+  height: 24px;
+  line-height: 22px;
+}
+.profile-select {
+  height: 52px;
+  padding: 7px 8px;
+  margin: 0;
+}
+.source-row {
+  height: 32px;
+  min-height: 32px;
+}
+.file-row {
+  display: flex;
+  text-align: left;
+  height: 38px;
+  width: 100%;
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--edge) !important;
+  border-radius: 0;
+  align-items: center;
+}
+.file-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.file-row strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+.file-row strong,
+.file-row .muted {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-row::after {
+  content: "›";
+  margin-left: auto;
+}
+.change-row {
+  width: 100%;
+  height: 32px;
+  padding: 4px 0 !important;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+#file-inspector .page-nav {
+  margin-top: auto;
+}
+#inspector-value {
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+#inspector-label {
+  margin: 0;
+}
+#restore-preview {
+  border: 0;
+  margin: 0;
+}
+#profile-form input {
+  margin: 0;
+}
+#target-step .target-label {
+  margin: 0;
+}
+#backup-offer {
+  margin: 0;
+}
+#show-backup {
+  font-size: 11px;
+  padding: 6px 0;
+  text-align: left;
+}
+#panel-error {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 32px;
+  margin: 0;
+  font-size: 10px;
+  overflow: hidden;
+}
+#panel-error-text {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#show-error {
+  font-size: 10px;
+  padding: 4px;
+}
+#backup-step p {
+  font-size: 12px;
+}
+#delete-confirm {
+  min-height: 0;
+  overflow: hidden;
+}
+#file-filter {
+  margin: 0;
+  padding: 5px 8px;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+.tool-actions {
+  margin: 0;
+  flex-shrink: 0;
+}
+#profile-state {
+  margin: 0;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+#locate-game {
+  margin: 0;
+  padding: 5px;
+}
+@media (max-height: 400px) {
+  .profile-content {
+    gap: 6px;
+  }
+  .profile-select {
+    height: 40px;
+    padding: 4px 6px;
+  }
+  .profile-text {
+    gap: 2px;
+  }
+  .profile-text .muted {
+    font-size: 10px;
+  }
+  .form-actions button,
+  .file-actions button {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  .form-actions {
+    padding-top: 0;
+  }
+  .step-label {
+    margin: 0;
+    font-size: 9px;
+  }
+  #profile-form input {
+    padding: 8px;
+  }
+  #save-summary,
+  #restore-summary {
+    font-size: 10px;
+  }
+  #backup-step p {
+    font-size: 11px;
+  }
+  #inspector-value {
+    font-size: 11px;
   }
 }

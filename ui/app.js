@@ -29,6 +29,140 @@ const targets = () =>
     (t, i, all) =>
       all.findIndex((x) => x.root.toLowerCase() === t.root.toLowerCase()) === i,
   );
+const pageState = {};
+let inspectFields = [],
+  inspectPages = [],
+  inspectIndex = 0,
+  inspectReturn = "details",
+  errorMessage = "",
+  previewChanges = [];
+function paginate(container, items, makeRow, key, rowHeight = 38) {
+  container.replaceChildren();
+  const capacity = Math.max(
+    1,
+    Math.floor((container.clientHeight - 25) / rowHeight),
+  );
+  const count = Math.max(1, Math.ceil(items.length / capacity));
+  pageState[key] = Math.min(pageState[key] || 0, count - 1);
+  const index = pageState[key];
+  const body = document.createElement("div");
+  body.className = "page-items";
+  items
+    .slice(index * capacity, (index + 1) * capacity)
+    .forEach((item, n) => body.append(makeRow(item, index * capacity + n)));
+  container.append(body);
+  if (count > 1) {
+    const nav = document.createElement("div");
+    nav.className = "page-nav";
+    const prev = document.createElement("button");
+    prev.textContent = "‹";
+    prev.className = "quiet";
+    prev.setAttribute("aria-label", "Page précédente");
+    prev.disabled = index === 0 || busy;
+    prev.dataset.unavailable = index === 0 ? "true" : "false";
+    const label = document.createElement("span");
+    label.textContent = index + 1 + " / " + count;
+    const next = document.createElement("button");
+    next.textContent = "›";
+    next.className = "quiet";
+    next.setAttribute("aria-label", "Page suivante");
+    next.disabled = index === count - 1 || busy;
+    next.dataset.unavailable = index === count - 1 ? "true" : "false";
+    prev.onclick = () => {
+      pageState[key]--;
+      paginate(container, items, makeRow, key, rowHeight);
+    };
+    next.onclick = () => {
+      pageState[key]++;
+      paginate(container, items, makeRow, key, rowHeight);
+    };
+    nav.append(prev, label, next);
+    container.append(nav);
+  }
+}
+function showInspector(
+  fields,
+  returnView = "details",
+  title = current?.name || "Détails",
+) {
+  inspectReturn = returnView;
+  inspectFields = fields;
+  inspectPages = [];
+  inspectIndex = 0;
+  rebuildInspectorPages(fields);
+  view("inspect", title);
+  manage(true);
+  renderInspector();
+}
+function rebuildInspectorPages(fields) {
+  inspectPages = [];
+  const width = Math.max(180, $(".profile-content").clientWidth - 48);
+  const height = Math.max(38, $(".profile-content").clientHeight - 145);
+  const length = Math.max(
+    45,
+    Math.min(210, Math.floor(width / 7) * Math.max(2, Math.floor(height / 17))),
+  );
+  for (const [label, raw] of fields) {
+    if (!raw) continue;
+    const text = String(raw);
+    for (let i = 0; i < text.length; i += length)
+      inspectPages.push({ label, value: text.slice(i, i + length) });
+  }
+}
+function renderInspector() {
+  const item = inspectPages[inspectIndex] || {
+    label: "Détails",
+    value: "Aucune information",
+  };
+  $("#inspector-label").textContent = item.label;
+  $("#inspector-value").textContent = item.value;
+  $("#inspect-page").textContent =
+    inspectIndex + 1 + " / " + inspectPages.length;
+  $("#inspect-prev").dataset.unavailable =
+    inspectIndex === 0 ? "true" : "false";
+  $("#inspect-next").dataset.unavailable =
+    inspectIndex >= inspectPages.length - 1 ? "true" : "false";
+  controls();
+}
+function refreshPages() {
+  if (!state) return;
+  if (lastView === "list") render();
+  if (lastView === "files") renderSources();
+  if (lastView === "details") renderInventory();
+  if (lastView === "apply") renderChanges();
+  if (lastView === "inspect") {
+    const oldIndex = inspectIndex;
+    const title = $("#panel-title").textContent;
+    rebuildInspectorPages(inspectFields);
+    inspectIndex = Math.min(oldIndex, inspectPages.length - 1);
+    renderInspector();
+  }
+}
+function renderChanges() {
+  paginate(
+    $("#restore-files"),
+    previewChanges,
+    (change) => {
+      const row = document.createElement("button");
+      row.className = "change-row quiet";
+      const text =
+        typeof change === "string"
+          ? change
+          : { add: "Ajouter", replace: "Remplacer", remove: "Retirer" }[
+              change.action
+            ] +
+            " · " +
+            change.path;
+      row.textContent = text;
+      row.title = text;
+      row.onclick = () =>
+        showInspector([["Fichier concerné", text]], "apply", "Changements");
+      return row;
+    },
+    "changes",
+    32,
+  );
+}
 function status(text, error = false) {
   $("#status").textContent = text;
   $("footer").hidden = !text;
@@ -51,8 +185,9 @@ function controls() {
       (state?.pending && el.id !== "recover") ||
       el.dataset.unavailable === "true";
   });
-  $("#continue-files").disabled =
-    busy || !candidates.length || !$("#target-game").value || state?.pending;
+  $("#continue-files").disabled = busy || !candidates.length || state?.pending;
+  $("#continue-target").disabled =
+    busy || !$("#target-game").value || state?.pending;
 }
 async function run(task) {
   if (busy) return;
@@ -65,12 +200,13 @@ async function run(task) {
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     if ($("#app").classList.contains("manage")) {
-      $("#panel-error").textContent = message;
+      errorMessage = message;
+      $("#panel-error-text").textContent =
+        message.length > 70 ? message.slice(0, 70) + "…" : message;
       $("#panel-error").hidden = false;
     } else {
       $("#error-details").hidden = false;
-      $("#error-details").open = true;
-      $("#error-text").textContent = message;
+      errorMessage = message;
     }
     status("L’opération n’a pas abouti", true);
   } finally {
@@ -88,12 +224,19 @@ function view(name, title) {
     ["file-step", "files"],
     ["profile-form", "name"],
     ["delete-confirm", "delete"],
+    ["target-step", "target"],
+    ["backup-step", "backup"],
+    ["file-inspector", "inspect"],
+    ["restore-preview", "apply"],
   ])
     $("#" + id).hidden = name !== key;
   $("#new-profile").hidden = name !== "list";
   $("#tools-back").hidden = name === "list";
   $("#panel-title").textContent = title;
+  $("#panel-title").title = title;
   $("#panel-error").hidden = true;
+  requestAnimationFrame(refreshPages);
+  setTimeout(refreshPages, 370);
 }
 function render() {
   $("#active-name").textContent =
@@ -115,32 +258,44 @@ function render() {
     p.textContent = "Vos packs, prêts à être appliqués.";
     list.append(p);
   }
-  for (const p of visibleProfiles()) {
-    const button = document.createElement("button");
-    button.className = "profile-select";
-    button.setAttribute("aria-label", p.name);
-    const symbol = document.createElement("span");
-    symbol.className = "folder symbol";
-    symbol.setAttribute("aria-hidden", "true");
-    const text = document.createElement("span");
-    text.className = "profile-text";
-    const name = document.createElement("strong");
-    name.textContent = p.name;
-    const hint = document.createElement("span");
-    hint.className = "muted";
-    hint.textContent =
-      state.applied_profile === p.id
-        ? "Dernier profil appliqué"
-        : p.kind === "saved"
-          ? "Configuration sauvegardée"
-          : (state.profile_sizes?.[p.id] || 0) + " fichiers · enregistré";
-    text.append(name, hint);
-    const arrow = document.createElement("span");
-    arrow.className = "row-arrow";
-    arrow.textContent = state.applied_profile === p.id ? "✓" : "›";
-    button.append(symbol, text, arrow);
-    button.onclick = () => run(() => showProfile(p));
-    list.append(button);
+  paginate(
+    list,
+    visibleProfiles(),
+    (p) => {
+      const button = document.createElement("button");
+      button.className = "profile-select";
+      button.setAttribute("aria-label", p.name);
+      const symbol = document.createElement("span");
+      symbol.className = "folder symbol";
+      symbol.setAttribute("aria-hidden", "true");
+      const text = document.createElement("span");
+      text.className = "profile-text";
+      const name = document.createElement("strong");
+      name.textContent = p.name;
+      const hint = document.createElement("span");
+      hint.className = "muted";
+      hint.textContent =
+        state.applied_profile === p.id
+          ? "Dernier profil appliqué"
+          : p.kind === "saved"
+            ? "Configuration sauvegardée"
+            : (state.profile_sizes?.[p.id] || 0) + " fichiers · enregistré";
+      text.append(name, hint);
+      const arrow = document.createElement("span");
+      arrow.className = "row-arrow";
+      arrow.textContent = state.applied_profile === p.id ? "✓" : "›";
+      button.append(symbol, text, arrow);
+      button.onclick = () => run(() => showProfile(p));
+      return button;
+    },
+    "profiles",
+    window.innerHeight < 390 ? 40 : 52,
+  );
+  if (!visibleProfiles().length) {
+    const p = document.createElement("p");
+    p.className = "empty-state";
+    p.textContent = "Vos packs, prêts à être appliqués.";
+    list.append(p);
   }
 }
 async function showProfile(profile) {
@@ -167,47 +322,46 @@ async function showProfile(profile) {
   renderInventory();
 }
 function renderInventory() {
-  const list = $("#file-list");
-  list.replaceChildren();
   const query = $("#file-filter").value.toLocaleLowerCase();
-  for (const file of inventory.filter((f) =>
-    [f.name, f.relative, f.effect]
-      .join(" ")
-      .toLocaleLowerCase()
-      .includes(query),
-  )) {
-    const details = document.createElement("details");
-    details.className = "mod-entry";
-    const summary = document.createElement("summary");
-    const text = document.createElement("span");
-    const name = document.createElement("strong");
-    name.textContent = file.name;
-    const effect = document.createElement("span");
-    effect.className = "muted";
-    effect.textContent = file.effect;
-    text.append(name, effect);
-    summary.append(text);
-    details.append(summary);
-    const info = document.createElement("dl");
-    for (const [label, value] of [
-      ["Destination", file.absolute],
-      ["Chemin", file.relative],
-      ["Type", file.kind],
-      ["Rôle", file.effect],
-      ["Certitude", file.confidence],
-      ["Source", file.evidence],
-      ["Ressources", file.resources?.join("\n")],
-    ]) {
-      if (!value) continue;
-      const dt = document.createElement("dt");
-      dt.textContent = label;
-      const dd = document.createElement("dd");
-      dd.textContent = value;
-      info.append(dt, dd);
-    }
-    details.append(info);
-    list.append(details);
-  }
+  paginate(
+    $("#file-list"),
+    inventory.filter((file) =>
+      [file.name, file.relative, file.effect]
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(query),
+    ),
+    (file) => {
+      const button = document.createElement("button");
+      button.className = "file-row quiet";
+      const text = document.createElement("span"),
+        name = document.createElement("strong"),
+        role = document.createElement("span");
+      name.textContent = file.name;
+      role.textContent = file.effect;
+      role.className = "muted";
+      text.append(name, role);
+      button.append(text);
+      button.onclick = () =>
+        showInspector(
+          [
+            ["Nom", file.name],
+            ["Destination", file.absolute],
+            ["Chemin", file.relative],
+            ["Type", file.kind],
+            ["Rôle", file.effect],
+            ["Certitude", file.confidence],
+            ["Source", file.evidence],
+            ["Ressources", file.resources?.join("\n")],
+          ],
+          "details",
+          file.name,
+        );
+      return button;
+    },
+    "inventory",
+    38,
+  );
 }
 function renderTargets(preferred) {
   const select = $("#target-game"),
@@ -254,24 +408,30 @@ function renderSources() {
   $("#source-count").textContent = candidates.length + " fichiers";
   const list = $("#source-list");
   list.replaceChildren();
-  sources.forEach((source, i) => {
-    const row = document.createElement("div");
-    row.className = "source-row";
-    const text = document.createElement("span");
-    text.textContent = source.split(/[\\/]/).pop();
-    text.title = source;
-    const remove = document.createElement("button");
-    remove.className = "quiet";
-    remove.textContent = "×";
-    remove.setAttribute("aria-label", "Retirer " + text.textContent);
-    remove.onclick = () =>
-      run(async () => {
-        const next = sources.filter((_, n) => n !== i);
-        await previewSources(next);
-      });
-    row.append(text, remove);
-    list.append(row);
-  });
+  paginate(
+    list,
+    sources,
+    (source, i) => {
+      const row = document.createElement("div");
+      row.className = "source-row";
+      const text = document.createElement("span");
+      text.textContent = source.split(/[\\/]/).pop();
+      text.title = source;
+      const remove = document.createElement("button");
+      remove.className = "quiet";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", "Retirer " + text.textContent);
+      remove.onclick = () =>
+        run(async () => {
+          const next = sources.filter((_, n) => n !== i);
+          await previewSources(next);
+        });
+      row.append(text, remove);
+      return row;
+    },
+    "sources",
+    32,
+  );
   renderTargets();
   controls();
 }
@@ -331,6 +491,12 @@ $("#browse").onclick = () =>
 $("#add-files").onclick = () =>
   run(async () => addSources(await chooseFiles()));
 $("#continue-files").onclick = () => {
+  view("target", "Destination du pack");
+  controls();
+};
+$("#back-sources").onclick = () =>
+  view("files", editing ? "Modifier le profil" : "Nouveau profil");
+$("#continue-target").onclick = () => {
   view("name", editing ? "Modifier le profil" : "Nouveau profil");
   $("#save-summary").textContent =
     candidates.length +
@@ -340,8 +506,7 @@ $("#continue-files").onclick = () => {
   $("#save-profile").textContent = editing ? "Enregistrer" : "Créer le profil";
   $("#profile-name").focus();
 };
-$("#back-files").onclick = () =>
-  view("files", editing ? "Modifier le profil" : "Nouveau profil");
+$("#back-files").onclick = () => view("target", "Destination du pack");
 $("#profile-form").onsubmit = (e) => {
   e.preventDefault();
   run(async () => {
@@ -369,22 +534,13 @@ $("#apply-profile").onclick = () =>
       ? changes.length +
         " fichiers concernés. L’état précédent pourra être restauré."
       : "Cette configuration est déjà appliquée.";
-    $("#restore-files").textContent = changes
-      .map((c) =>
-        typeof c === "string"
-          ? c
-          : { add: "Ajouter", replace: "Remplacer", remove: "Retirer" }[
-              c.action
-            ] +
-            " · " +
-            c.path,
-      )
-      .join("\n");
-    $("#restore-preview").hidden = false;
+    previewChanges = changes;
+    pageState.changes = 0;
+    view("apply", "Appliquer le profil");
+    renderChanges();
     $("#confirm-apply").textContent = changes.length
       ? "Confirmer et appliquer"
       : "Terminer";
-    $("#restore-preview").scrollIntoView({ block: "nearest" });
   });
 $("#confirm-apply").onclick = () =>
   run(async () => {
@@ -399,7 +555,7 @@ $("#confirm-apply").onclick = () =>
   });
 $("#cancel-apply").onclick = () => {
   applyToken = null;
-  $("#restore-preview").hidden = true;
+  view("details", current.name);
 };
 $("#delete-profile").onclick = () => view("delete", current.name);
 $("#cancel-delete").onclick = () => run(() => showProfile(current));
@@ -424,6 +580,8 @@ $("#target-game").onchange = () => {
   backupOffer();
   controls();
 };
+$("#show-backup").onclick = () => view("backup", "Sauvegarder le jeu");
+$("#back-backup").onclick = () => view("target", "Destination du pack");
 $("#backup-current").onclick = () =>
   run(async () => {
     const result = await api("capture_installation", {
@@ -432,6 +590,7 @@ $("#backup-current").onclick = () =>
     });
     state = result.state;
     status("Configuration actuelle sauvegardée");
+    view("target", "Destination du pack");
   });
 $("#locate-game").onclick = () =>
   run(async () => {
@@ -453,11 +612,54 @@ async function backToList() {
   current = null;
   view("list", "Mes profils");
 }
-$("#tools-back").onclick = () =>
-  run(async () => {
-    if (lastView === "name") view("files", "Nouveau profil");
-    else await backToList();
-  });
+async function navigateBack() {
+  if (lastView === "inspect") {
+    view(
+      inspectReturn,
+      inspectReturn === "details"
+        ? current?.name || "Profil"
+        : inspectReturn === "apply"
+          ? "Appliquer le profil"
+          : "Nouveau profil",
+    );
+    return;
+  }
+  if (lastView === "name") {
+    view("target", "Destination du pack");
+    return;
+  }
+  if (lastView === "target") {
+    view("files", "Nouveau profil");
+    return;
+  }
+  if (lastView === "backup") {
+    view("target", "Destination du pack");
+    return;
+  }
+  if (lastView === "apply" || lastView === "delete") {
+    view("details", current.name);
+    return;
+  }
+  await backToList();
+}
+$("#tools-back").onclick = () => run(navigateBack);
+$("#show-error").onclick = () =>
+  showInspector([["Erreur", errorMessage]], lastView, "Détails de l’erreur");
+$("#error-details").onclick = () =>
+  showInspector([["Erreur", errorMessage]], "list", "Détails de l’erreur");
+$("#inspect-prev").onclick = () => {
+  if (inspectIndex > 0) inspectIndex--;
+  renderInspector();
+};
+$("#inspect-next").onclick = () => {
+  if (inspectIndex < inspectPages.length - 1) inspectIndex++;
+  renderInspector();
+};
+let resizeFrame;
+window.addEventListener("resize", () => {
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame = requestAnimationFrame(refreshPages);
+});
 $("#cancel-files").onclick = () => run(backToList);
 $("#profile-toggle").onclick = () => {
   view("list", "Mes profils");
@@ -476,14 +678,7 @@ $("#github").onclick = () =>
 document.addEventListener("dragover", (e) => e.preventDefault());
 document.addEventListener("drop", (e) => e.preventDefault());
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !busy)
-    run(async () => {
-      if (lastView === "name") view("files", "Nouveau profil");
-      else {
-        await backToList();
-        manage(false);
-      }
-    });
+  if (e.key === "Escape" && !busy) run(navigateBack);
 });
 async function init() {
   try {
