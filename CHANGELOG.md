@@ -20,3 +20,4 @@
 - Suppression des anciennes ressources visuelles, formatage des sources et README réécrit.
 - Workflows de compilation Windows/NSIS et tests d’interface sur les pull requests.
 - Dernière vérification : refus d’ouvrir un dossier de profil remplacé par un fichier ; 19 tests moteur et 7 tests d’interface réussis.
+- Vérification de l’empreinte de l’original pendant sa sauvegarde avant remplacement.
