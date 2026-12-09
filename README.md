@@ -4,6 +4,9 @@ Une fenêtre. Deux panneaux. Une action principale.
 
 ModShift est un utilitaire **desktop Tauri 2 + Rust**, sans serveur, compte ni service distant. Sa nouvelle interface compacte s’inspire des matériaux Liquid Glass : surfaces neutres, contours lumineux, thèmes système et deux panneaux qui se partagent la fenêtre en 340 ms. Aucun framework JavaScript n’est nécessaire à l’application.
 
+![Installation — thème clair](docs/screenshots/installation.png)
+![Profils — thème sombre](docs/screenshots/profils.png)
+
 ## Utilisation
 
 1. Au premier lancement, nommez un profil et choisissez son dossier de destination. Déposer un dossier dans « Mes profils » crée aussi un profil directement.
