@@ -35,6 +35,21 @@ async function boot(page, empty = false, mode = null) {
               return null;
             }
             const r = args.request;
+            if (r.action === "folder_base") {
+              if (mode === "detected") {
+                state.profiles = [
+                  {
+                    id: "base",
+                    name: "FiveM · Vanilla",
+                    kind: "base",
+                    base_id: "base",
+                    folder: "C:\\Games\\FiveM.app",
+                  },
+                ];
+                return { base: "base", state };
+              }
+              return { base: null, state };
+            }
             if (r.action === "base_view")
               return {
                 base: "base",
@@ -52,7 +67,10 @@ async function boot(page, empty = false, mode = null) {
                 partial: false,
               };
             if (r.action === "commit_configuration") state.selected = "base";
-            if (r.action === "capture_current") {
+            if (
+              r.action === "capture_current" ||
+              r.action === "capture_installation"
+            ) {
               state.profiles.push({
                 id: "saved",
                 name: r.name,
@@ -285,7 +303,7 @@ test("Vanilla is visible but restoration stays blocked without originals", async
   await boot(page, false, "base-unknown");
   await page.locator("#browse").click();
   await expect(page.locator("#base-status")).toContainText("non vérifiée");
-  await expect(page.locator("#preview-state")).toBeDisabled();
+  await expect(page.locator("#preview-state")).toBeHidden();
   await page.waitForTimeout(400);
   await page.screenshot({ path: "artifacts/vanilla-unknown.png" });
   await page.locator("#reference-folder").click();
@@ -311,4 +329,30 @@ test("logo B is present and the current detected mods can be saved separately", 
     "Configuration actuelle",
   );
   await expect(page.locator("#status")).toHaveText("Configuration sauvegardée");
+});
+
+test("new profile flow offers a separate backup for an existing installation", async ({
+  page,
+}) => {
+  await boot(page, true, "detected");
+  await page.locator("#choose-folder").click();
+  await expect(page.locator("#current-offer")).toBeVisible();
+  await expect(page.locator("#current-summary")).toContainText(
+    "non référencée",
+  );
+  await page.locator("#save-detected").click();
+  await expect(page.locator("#status")).toHaveText(
+    "Configuration actuelle sauvegardée",
+  );
+});
+test("official recovery help uses fixed native destinations", async ({
+  page,
+}) => {
+  await boot(page, false, "base-unknown");
+  await page.locator("#browse").click();
+  await page.locator("#official-guides summary").click();
+  await page.locator('[data-official="epic_help"]').click();
+  await expect
+    .poll(() => page.evaluate(() => window.openedOfficial))
+    .toBe("epic_help");
 });

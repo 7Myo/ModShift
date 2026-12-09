@@ -3,6 +3,8 @@ use crate::*;
 
 #[derive(Clone, Deserialize, Serialize)]
 pub(crate) struct Reference {
+    #[serde(default)]
+    marker: Option<String>,
     pub(crate) root: PathBuf,
     pub(crate) files: BTreeMap<String, String>,
 }
@@ -20,6 +22,8 @@ pub(crate) struct Captured {
     pub(crate) files: BTreeMap<String, String>,
     pub(crate) removed: BTreeSet<String>,
     pub(crate) partial: bool,
+    #[serde(default)]
+    pub(crate) complete: bool,
 }
 
 pub(crate) struct RestorePlan {
@@ -38,6 +42,7 @@ pub struct BaseView {
     pub partial: bool,
     pub reference: Option<PathBuf>,
     pub game: Game,
+    pub complete: bool,
 }
 
 #[derive(Serialize)]
@@ -225,7 +230,6 @@ impl Engine {
             .bases
             .get(&base_id)
             .context("Profil Vanilla absent.")?;
-        ensure!(!self.state.saved.values().any(|s|s.base==base_id && !s.partial),"Une référence est déjà utilisée par des profils. Conservez-la pour garantir leurs restaurations.");
         let (game, reference) = detect::validate(reference)?;
         let target = &self.installation(&base.installation)?.root;
         ensure!(
@@ -251,13 +255,48 @@ impl Engine {
             !files.is_empty(),
             "La référence ne contient aucun fichier de jeu exploitable."
         );
+        ensure!(!self.state.saved.values().any(|s|s.base==base_id && !s.partial) || base.reference.as_ref().is_some_and(|r|r.files==files), "Une référence différente invaliderait les profils enregistrés. Conservez la référence de cette version.");
+        let marker = marker
+            .map(|name| paths::hash(&paths::target(target, name)?))
+            .transpose()?
+            .flatten();
         let mut next = self.state.clone();
         next.bases.get_mut(&base_id).unwrap().reference = Some(Reference {
+            marker,
             root: reference,
             files,
         });
         self.base_plan = None;
         self.save(next)
+    }
+
+    pub(crate) fn check_base_version(&self, base: &BaseRecord) -> Result<()> {
+        let reference = base
+            .reference
+            .as_ref()
+            .context("Les originaux Vanilla ne sont pas encore disponibles.")?;
+        let marker = match base.game {
+            Game::Legacy => Some("GTA5.exe"),
+            Game::Enhanced => Some("GTA5_Enhanced.exe"),
+            Game::FiveM => None,
+        };
+        if let Some(marker) = marker {
+            let expected = reference
+                .marker
+                .clone()
+                .or_else(|| {
+                    paths::target(&reference.root, marker)
+                        .ok()
+                        .and_then(|p| paths::hash(&p).ok().flatten())
+                })
+                .context("Version de référence indisponible.")?;
+            let current = paths::hash(&paths::target(
+                &self.installation(&base.installation)?.root,
+                marker,
+            )?)?;
+            ensure!(current.as_ref()==Some(&expected),"La version du jeu a changé. Fournissez les originaux de cette version avant de restaurer un profil.");
+        }
+        Ok(())
     }
 
     fn capture_image(&self, base_id: &str) -> Result<Captured> {
@@ -266,6 +305,9 @@ impl Engine {
             .bases
             .get(base_id)
             .context("Profil Vanilla absent.")?;
+        if base.reference.is_some() {
+            self.check_base_version(base)?;
+        }
         let root = &self.installation(&base.installation)?.root;
         let current = self.root_files(
             root,
@@ -280,6 +322,7 @@ impl Engine {
             files: BTreeMap::new(),
             removed: BTreeSet::new(),
             partial: base.reference.is_none(),
+            complete: false,
         };
         for (relative, hash) in &current {
             let expected = base.reference.as_ref().and_then(|r| r.files.get(relative));
@@ -313,20 +356,14 @@ impl Engine {
             .bases
             .get(&base_id)
             .context("Profil Vanilla absent.")?;
+        let ready = self.check_base_version(base).is_ok();
         let root = &self.installation(&base.installation)?.root;
-        let current = self.root_files(
-            root,
-            if base.reference.is_none() {
-                Some(base.game)
-            } else {
-                None
-            },
-        )?;
+        let current = self.root_files(root, if !ready { Some(base.game) } else { None })?;
         let detected = current
             .keys()
             .filter(|name| mod_candidate(base.game, name))
             .count();
-        let modified = if let Some(r) = &base.reference {
+        let modified = if let Some(r) = base.reference.as_ref().filter(|_| ready) {
             current
                 .iter()
                 .filter(|(name, hash)| r.files.get(*name).is_some_and(|old| old != *hash))
@@ -340,13 +377,70 @@ impl Engine {
         };
         Ok(BaseView {
             base: base_id,
-            ready: base.reference.is_some(),
+            ready,
             detected,
             modified,
-            partial: self.state.saved.get(id).is_some_and(|s| s.partial)
-                || base.reference.is_none(),
+            partial: self.state.saved.get(id).is_some_and(|s| s.partial) || !ready,
             reference: base.reference.as_ref().map(|r| r.root.clone()),
             game: base.game,
+            complete: self.state.saved.get(id).is_some_and(|s| s.complete),
+        })
+    }
+
+    pub fn capture_installation(&mut self, id: &str, name: &str) -> Result<String> {
+        self.ready()?;
+        detect::ensure_closed()?;
+        let name = name.trim();
+        ensure!(
+            !name.is_empty() && name.chars().count() <= 48 && !name.chars().any(char::is_control),
+            "Nom de sauvegarde invalide."
+        );
+        let base_id = self.base_for_profile(id)?;
+        let image = self.complete_image(&base_id)?;
+        let root = self
+            .installation(&self.state.bases[&base_id].installation)?
+            .root
+            .clone();
+        let mut next = self.state.clone();
+        let id = Self::add_capture(&mut next, image, root, name);
+        next.selected = Some(id.clone());
+        self.save(next)?;
+        Ok(id)
+    }
+
+    fn complete_image(&self, base_id: &str) -> Result<Captured> {
+        let base = self
+            .state
+            .bases
+            .get(base_id)
+            .context("Installation inconnue.")?;
+        let root = &self.installation(&base.installation)?.root;
+        let files = self.root_files(root, None)?;
+        let mut required = 0u64;
+        for (relative, hash) in &files {
+            if self.verified_blob(hash).is_err() {
+                required = required
+                    .checked_add(fs::metadata(paths::target(root, relative)?)?.len())
+                    .context("Sauvegarde trop volumineuse.")?;
+            }
+        }
+        ensure!(fs2::available_space(&self.data)?.saturating_sub(64*1024*1024)>=required,"Espace insuffisant pour la configuration complète ({:.1} Gio nécessaires). Fournissez une référence propre pour ne sauvegarder que les différences.",required as f64/1_073_741_824.0);
+        for (relative, hash) in &files {
+            self.backup_known(&paths::target(root, relative)?, hash)?;
+        }
+        for (relative, hash) in &files {
+            ensure!(
+                paths::hash(&paths::target(root, relative)?)?.as_ref() == Some(hash),
+                "Un fichier a changé pendant la sauvegarde : {relative}"
+            );
+        }
+        detect::ensure_closed()?;
+        Ok(Captured {
+            base: base_id.into(),
+            files,
+            removed: BTreeSet::new(),
+            partial: true,
+            complete: true,
         })
     }
 
@@ -459,6 +553,10 @@ impl Engine {
             )
         };
         let partial = captured.is_some_and(|c| c.partial);
+        let complete = captured.is_some_and(|c| c.complete);
+        if !partial {
+            self.check_base_version(base)?;
+        }
         let mut desired = if partial {
             BTreeMap::new()
         } else {
@@ -472,7 +570,7 @@ impl Engine {
         }
         let current = self.root_files(
             root,
-            if base.reference.is_none() {
+            if partial && !complete {
                 Some(base.game)
             } else {
                 None
@@ -481,7 +579,8 @@ impl Engine {
         let keys: BTreeSet<_> = desired
             .keys()
             .chain(current.keys().filter(|name| {
-                mod_candidate(base.game, name)
+                complete
+                    || mod_candidate(base.game, name)
                     || (!partial
                         && base
                             .reference
@@ -528,7 +627,11 @@ impl Engine {
             .iter()
             .map(|s| s.destination.relative.clone())
             .collect();
-        let current = self.capture_image(&base_id)?;
+        let current = if complete {
+            self.complete_image(&base_id)?
+        } else {
+            self.capture_image(&base_id)?
+        };
         self.base_plan = Some(RestorePlan {
             token: token.clone(),
             target: id.into(),

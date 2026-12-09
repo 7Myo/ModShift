@@ -656,3 +656,61 @@ input:focus-visible {
   margin-top: 10px;
   font-size: 12px;
 }
+
+.icon-back {
+  font-size: 23px;
+  padding: 0 10px;
+  line-height: 24px;
+  color: var(--ink);
+}
+#profile-tools {
+  padding-top: 0;
+}
+#base-status {
+  margin: 0 0 7px;
+  font-size: 12px;
+  color: var(--ink);
+}
+#base-detected {
+  margin: 0 0 13px;
+  font-size: 11px;
+}
+.tool-actions {
+  gap: 6px;
+}
+.tool-actions button {
+  font-size: 12px;
+  padding: 7px 14px;
+}
+#official-guides {
+  margin-top: 13px;
+  font-size: 11px;
+  color: var(--muted);
+}
+#official-guides p {
+  font-size: 11px;
+  text-align: left;
+  margin: 8px 0;
+}
+.guide-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.guide-links button {
+  padding: 5px 7px;
+  font-size: 11px;
+}
+#current-offer {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+#current-summary {
+  margin: 0 0 8px;
+  text-align: left;
+  font-size: 11px;
+}
+#save-detected {
+  font-size: 12px;
+  padding: 7px 13px;
+}

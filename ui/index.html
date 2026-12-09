@@ -33,11 +33,18 @@
         <div class="profile-content">
           <div class="section-heading">
             <h1 id="panel-title">Mes profils</h1>
+            <button
+              id="tools-back"
+              class="quiet icon-back"
+              aria-label="Retour aux profils"
+              hidden
+            >
+              ‹
+            </button>
           </div>
           <div id="profile-list"></div>
           <button id="new-profile" class="quiet">＋ Nouveau profil</button>
           <div id="profile-tools" hidden>
-            <button id="tools-back" class="quiet">‹ Mes profils</button>
             <p id="base-status"></p>
             <p id="base-detected"></p>
             <div class="tool-actions">
@@ -48,6 +55,23 @@
                 Restaurer Vanilla
               </button>
             </div>
+            <details id="official-guides">
+              <summary>Obtenir les originaux officiels</summary>
+              <p>
+                Vérifiez ou réinstallez le jeu avec son launcher, puis
+                fournissez une copie propre distincte de la même version.
+              </p>
+              <div class="guide-links">
+                <button class="quiet" data-official="steam_help">Steam ↗</button
+                ><button class="quiet" data-official="epic_help">
+                  Epic Games ↗</button
+                ><button class="quiet" data-official="rockstar_help">
+                  Rockstar ↗</button
+                ><button class="quiet" data-official="five_m_help">
+                  FiveM ↗
+                </button>
+              </div>
+            </details>
             <div id="restore-preview" hidden>
               <p id="restore-summary"></p>
               <details>
@@ -70,6 +94,12 @@
             /><button type="button" id="choose-folder">
               Choisir un dossier</button
             ><span id="folder-path"></span>
+            <div id="current-offer" hidden>
+              <p id="current-summary"></p>
+              <button id="save-detected" type="button">
+                Sauvegarder cette configuration
+              </button>
+            </div>
             <p id="form-error" role="alert" hidden></p>
             <div class="form-actions">
               <button type="button" id="cancel-form" class="quiet">

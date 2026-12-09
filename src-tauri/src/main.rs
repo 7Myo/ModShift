@@ -21,6 +21,10 @@ enum Request {
         id: String,
         path: PathBuf,
     },
+    CaptureInstallation {
+        id: String,
+        name: String,
+    },
     CaptureCurrent {
         id: String,
         name: String,
@@ -66,6 +70,11 @@ fn dispatch(engine: &mut Engine, request: Request) -> anyhow::Result<Value> {
         }
         Request::BaseView { id } => return Ok(serde_json::to_value(engine.base_view(&id)?)?),
         Request::SetBaseReference { id, path } => engine.set_base_reference(&id, &path)?,
+        Request::CaptureInstallation { id, name } => {
+            return Ok(
+                json!({"id":engine.capture_installation(&id,&name)?,"state":engine.snapshot()}),
+            )
+        }
         Request::CaptureCurrent { id, name } => {
             return Ok(json!({"id":engine.capture_current(&id,&name)?,"state":engine.snapshot()}))
         }
@@ -117,12 +126,20 @@ async fn modshift(app: tauri::AppHandle, request: Request) -> Result<Value, Stri
 #[serde(rename_all = "snake_case")]
 enum OfficialLink {
     Github,
+    SteamHelp,
+    EpicHelp,
+    RockstarHelp,
+    FiveMHelp,
 }
 
 #[tauri::command]
 fn open_official(app: tauri::AppHandle, link: OfficialLink) -> Result<(), String> {
     let url = match link {
         OfficialLink::Github => "https://github.com/7Myo",
+        OfficialLink::SteamHelp => "https://help.steampowered.com/en/faqs/view/0C48-FCBD-DA71-93EB",
+        OfficialLink::EpicHelp => "https://www.epicgames.com/help/en-US/c-Category_EpicGamesStore/c-EpicGamesStore_LauncherSupport/how-do-i-verify-game-files-in-the-epic-games-launcher-a000084923",
+        OfficialLink::RockstarHelp => "https://support.rockstargames.com/articles/1LPrvXoriD2629aSKW2gnQ/how-to-verify-game-files-in-the-rockstar-games-launcher",
+        OfficialLink::FiveMHelp => "https://docs.fivem.net/docs/client-manual/installing-fivem/",
     };
     app.opener()
         .open_url(url, None::<&str>)

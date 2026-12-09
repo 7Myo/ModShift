@@ -7,6 +7,8 @@ let state,
   folder = null,
   timer,
   conflictProfile = null;
+let detectedBase = null,
+  detectedInfo = null;
 let detailProfile = null,
   restoreToken = null;
 const api = (action, data = {}) => {
@@ -103,7 +105,7 @@ function render() {
 function controls() {
   document
     .querySelectorAll(
-      ".profile-select,.profile-more,#new-profile,#choose-folder,#browse,#undo,#replace,#reject,#recover,#restore-legacy,#profile-form button[type=submit],#profile-tools button",
+      ".profile-select,.profile-more,#new-profile,#choose-folder,#browse,#undo,#replace,#reject,#recover,#restore-legacy,#profile-form button[type=submit],#profile-tools button,#save-detected",
     )
     .forEach((button) => {
       button.disabled =
@@ -166,7 +168,15 @@ async function run(task, progress = false) {
   }
 }
 function form(profile = null) {
+  $("#tools-back").hidden = true;
+  $("#current-offer").hidden = true;
+  detectedBase = null;
+  detectedInfo = null;
   $("#profile-tools").hidden = true;
+  $("#tools-back").hidden = true;
+  $("#current-offer").hidden = true;
+  detectedBase = null;
+  detectedInfo = null;
   detailProfile = null;
   restoreToken = null;
   $("#panel-title").textContent = profile
@@ -180,13 +190,18 @@ function form(profile = null) {
   $("#new-profile").hidden = true;
   $("#profile-name").value = profile?.name || "";
   $("#folder-path").textContent = folder || "";
-  $("#profile-form button[type=submit],#profile-tools button").textContent =
-    profile ? "Enregistrer" : "Créer le profil";
+  $(
+    "#profile-form button[type=submit],#profile-tools button,#save-detected",
+  ).textContent = profile ? "Enregistrer" : "Créer le profil";
   manage(true);
   $("#profile-name").focus();
 }
 function closeForm() {
   $("#profile-tools").hidden = true;
+  $("#tools-back").hidden = true;
+  $("#current-offer").hidden = true;
+  detectedBase = null;
+  detectedInfo = null;
   detailProfile = null;
   restoreToken = null;
   $("#panel-title").textContent = "Mes profils";
@@ -200,7 +215,7 @@ function closeForm() {
 async function chooseFolder() {
   return tauri?.dialog.open({ directory: true, multiple: false });
 }
-function setFolder(path) {
+async function setFolder(path) {
   folder = path;
   $("#folder-path").textContent = path;
   if (!$("#profile-name").value.trim()) {
@@ -209,6 +224,19 @@ function setFolder(path) {
     if (/^(mods?|plugins|addons|data)$/i.test(name) && parts.length)
       name = parts.pop();
     $("#profile-name").value = name;
+  }
+  if (!editing) {
+    const response = await api("folder_base", { folder: path });
+    state = response.state;
+    detectedBase = response.base;
+    detectedInfo = null;
+    $("#current-offer").hidden = !detectedBase;
+    if (detectedBase) {
+      detectedInfo = await api("base_view", { id: detectedBase });
+      $("#current-summary").textContent = detectedInfo.ready
+        ? "Une installation connue est présente. Vous pouvez sauvegarder son état actuel."
+        : "Configuration actuelle non référencée. Sauvegardez-la sans la confondre avec Vanilla.";
+    }
   }
 }
 async function saveProfile() {
@@ -372,23 +400,28 @@ async function profileTools(profile) {
   $("#profile-list").hidden = true;
   $("#new-profile").hidden = true;
   $("#profile-tools").hidden = false;
+  $("#tools-back").hidden = false;
   $("#panel-title").textContent = profile.name;
   $("#tools-error").hidden = true;
   $("#restore-preview").hidden = true;
   manage(true);
   const info = await api("base_view", { id: profile.id });
-  $("#base-status").textContent = info.ready
-    ? "Référence propre fournie · originaux disponibles"
-    : "Vanilla non vérifiée · originaux nécessaires";
+  detectedInfo = info;
+  $("#base-status").textContent =
+    profile.kind === "saved" && info.complete
+      ? "Sauvegarde complète · origine non vérifiée"
+      : info.ready
+        ? "Originaux disponibles · référence fournie"
+        : "Vanilla non vérifiée · originaux nécessaires";
   $("#base-detected").textContent =
     info.detected +
-    " fichier(s) de mods détecté(s)" +
-    (info.modified
-      ? " · " + info.modified + " fichier(s) de base différent(s)"
-      : "");
-  $("#capture-current").textContent = info.ready
-    ? "Sauvegarder l’état actuel"
-    : "Sauvegarder les mods détectés";
+    (info.detected === 1
+      ? " fichier de mod détecté"
+      : " fichiers de mods détectés") +
+    (info.modified ? " · " + info.modified + " différences avec la base" : "");
+  $("#capture-current").textContent = "Sauvegarder l’état actuel";
+  $("#official-guides").hidden = info.ready;
+  $("#official-guides").open = false;
   $("#reference-folder").hidden = profile.kind !== "base";
   $("#preview-state").textContent =
     profile.kind === "base"
@@ -396,9 +429,39 @@ async function profileTools(profile) {
       : "Restaurer cette configuration";
   $("#preview-state").dataset.unavailable =
     profile.kind === "base" && !info.ready ? "true" : "false";
+  $("#preview-state").hidden = profile.kind === "base" && !info.ready;
   $("#preview-state").disabled =
     busy || $("#preview-state").dataset.unavailable === "true";
 }
+$("#save-detected").onclick = () =>
+  run(async () => {
+    const name = Array.from(
+      $("#profile-name").value.trim() || "Configuration actuelle",
+    )
+      .slice(0, 48)
+      .join("");
+    const response = await api(
+      detectedInfo?.ready ? "capture_current" : "capture_installation",
+      { id: detectedBase, name },
+    );
+    state = response.state;
+    closeForm();
+    manage(false);
+    reset();
+    status("Configuration actuelle sauvegardée");
+  });
+document.querySelectorAll("[data-official]").forEach(
+  (button) =>
+    (button.onclick = async () => {
+      try {
+        await tauri.core.invoke("open_official", {
+          link: button.dataset.official,
+        });
+      } catch {
+        status("Impossible d’ouvrir l’aide officielle", true);
+      }
+    }),
+);
 $("#tools-back").onclick = () => {
   closeForm();
   render();
@@ -412,10 +475,13 @@ $("#reference-folder").onclick = () =>
   });
 $("#capture-current").onclick = () =>
   run(async () => {
-    const response = await api("capture_current", {
-      id: detailProfile.id,
-      name: "Configuration actuelle",
-    });
+    const response = await api(
+      detectedInfo?.ready ? "capture_current" : "capture_installation",
+      {
+        id: detailProfile.id,
+        name: "Configuration actuelle",
+      },
+    );
     state = response.state;
     closeForm();
     manage(false);
@@ -466,7 +532,7 @@ $("#cancel-form").onclick = () => {
 $("#choose-folder").onclick = () =>
   run(async () => {
     const path = await chooseFolder();
-    if (path) setFolder(path);
+    if (path) await setFolder(path);
   });
 $("#profile-form").onsubmit = (e) => {
   e.preventDefault();
@@ -563,7 +629,7 @@ async function init() {
             if (paths.length !== 1)
               throw new Error("Déposez un seul dossier pour créer un profil.");
             form();
-            setFolder(paths[0]);
+            await setFolder(paths[0]);
             await saveProfile();
           });
         else install(paths);

@@ -1057,3 +1057,52 @@ fn base_profiles_are_discovered_idempotently_without_replacing_user_profiles() -
     assert!(f.engine.state.profiles.iter().any(|p| p.id == custom));
     Ok(())
 }
+
+#[test]
+fn full_unknown_installation_snapshot_is_restorable_but_is_never_vanilla() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let (base, _) = base_fixture(&mut f)?;
+    let saved = f
+        .engine
+        .capture_installation(&base, "État avant ModShift")?;
+    assert!(f.engine.state.saved[&saved].complete);
+    assert!(f.engine.state.saved[&saved].partial);
+    assert!(f.engine.state.saved[&saved]
+        .files
+        .contains_key("common.rpf"));
+    assert!(f.engine.preview_configuration(&base).is_err());
+    fs::write(f.legacy.join("common.rpf"), b"new configuration")?;
+    fs::write(f.legacy.join("new-file.txt"), b"new file preserved by undo")?;
+    let preview = f.engine.preview_configuration(&saved)?;
+    assert!(preview.changes.iter().any(|p| p == "common.rpf"));
+    f.engine.commit_configuration(&preview.token)?;
+    assert_eq!(
+        fs::read(f.legacy.join("common.rpf"))?,
+        b"modded before ModShift"
+    );
+    assert!(!f.legacy.join("new-file.txt").exists());
+    f.engine.undo_direct()?;
+    assert_eq!(
+        fs::read(f.legacy.join("new-file.txt"))?,
+        b"new file preserved by undo"
+    );
+    assert_eq!(fs::read(f.legacy.join("common.rpf"))?, b"new configuration");
+    assert!(!f.engine.base_view(&base)?.ready);
+    Ok(())
+}
+
+#[test]
+fn a_game_update_blocks_old_vanilla_references_before_restore() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let (base, reference) = base_fixture(&mut f)?;
+    f.engine.set_base_reference(&base, &reference)?;
+    fs::write(f.legacy.join("GTA5.exe"), b"new game version")?;
+    assert!(!f.engine.base_view(&base)?.ready);
+    assert!(f.engine.preview_configuration(&base).is_err());
+    assert_eq!(
+        fs::read(f.legacy.join("common.rpf"))?,
+        b"modded before ModShift"
+    );
+    assert!(f.engine.state.journal.is_none());
+    Ok(())
+}

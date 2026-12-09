@@ -69,3 +69,10 @@
 - Conservation des réglages, sauvegardes personnelles et caches ; distinction des sauvegardes partielles.
 - 35 tests moteur et 14 tests d’interface réussis, contrôle de compilation Windows et captures renouvelées.
 - Licence MIT existante conservée et explicitée.
+
+## 0.9.8 — Configuration préexistante et références officielles
+- Recherche documentée : vérification des launchers, cache Cfx versionné et distinction entre état initial et Vanilla.
+- Sauvegarde complète de la configuration inventoriée sans la certifier propre ; contrôle de place libre.
+- Proposition de sauvegarde dans la création de profil et liens fixes vers les aides officielles.
+- Contrôle de version GTA V répété avant restauration ; catalogue borné aussi à l’enregistrement.
+- Boutons Vanilla réorganisés et aide repliable ; 37 tests moteur et 16 tests d’interface réussis.

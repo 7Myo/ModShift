@@ -1,14 +1,14 @@
-# ModShift 0.9.7
+# ModShift 0.9.8
 
 Une fenêtre. Deux panneaux. Déposez vos fichiers, ModShift les installe dans le dossier du profil choisi.
 
-**[Télécharger ModShift pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v0.9.7/ModShift_0.9.7_x64-setup.exe)** · [Notes de version](https://github.com/7Myo/ModShift/releases/tag/v0.9.7) · [GitHub de 7Myo](https://github.com/7Myo)
+**[Télécharger ModShift pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v0.9.8/ModShift_0.9.8_x64-setup.exe)** · [Notes de version](https://github.com/7Myo/ModShift/releases/tag/v0.9.8) · [GitHub de 7Myo](https://github.com/7Myo)
 
 ![Installation — thème clair](docs/screenshots/v0.9.5/installation-claire.png)
 
 ## Installer l’application
 
-1. Téléchargez `ModShift_0.9.7_x64-setup.exe` depuis la release.
+1. Téléchargez `ModShift_0.9.8_x64-setup.exe` depuis la release.
 2. Ouvrez-le et suivez l’assistant, puis lancez ModShift depuis le menu Démarrer.
 3. Choisissez un nom de profil et son dossier de destination.
 
@@ -18,11 +18,13 @@ L’installateur cible Windows x64 et l’utilisateur courant. Le runtime Micros
 
 Les installations FiveM et GTA V reconnues disposent d’un profil **Vanilla protégé**. Une installation déjà modifiée n’est jamais enregistrée automatiquement comme propre. Pour restaurer des fichiers remplacés avant ModShift, fournissez une copie propre distincte de la même édition et version. L’application compare les fichiers et sauvegarde l’état précédent avant restauration.
 
-Sans référence, la sauvegarde porte uniquement sur les mods détectables dans les emplacements connus ; elle est marquée partielle. Les fichiers de base inconnus ne sont pas inventés. Les sauvegardes personnelles, réglages et caches sont préservés.
+Sans référence, vous pouvez sauvegarder l’installation actuelle inventoriée, y compris les fichiers déjà remplacés avant ModShift. Cette sauvegarde reste marquée **origine non vérifiée**, jamais Vanilla. Elle peut demander beaucoup d’espace ; le contrôle de place disponible précède la copie. Avec une référence, seules les différences nécessaires sont sauvegardées. Les réglages personnels, sauvegardes et caches restent exclus.
+
+La création de profil propose cette sauvegarde lorsqu’un dossier de jeu est reconnu. Le panneau Vanilla fournit les liens vers les aides officielles des launchers. Une mise à jour de l’exécutable GTA V bloque les anciennes références avant restauration. [Recherche, sources et limites](docs/VANILLA-RESEARCH-0.9.8.md).
 
 Le logo B est intégré dans la fenêtre, l’exécutable et l’installateur. ModShift est open source sous **[licence MIT](LICENSE)** ; cette licence ne couvre pas les fichiers propriétaires des jeux.
 
-![Vanilla non vérifiée](docs/screenshots/v0.9.7/vanilla.png)
+![Vanilla non vérifiée](docs/screenshots/v0.9.8/vanilla.png)
 
 ## Créer un profil
 
@@ -82,7 +84,7 @@ La revue de sécurité puis l’audit ont corrigé neuf avis RustSec par mise à
 L’exécutable n’est pas signé Authenticode. Les essais interactifs Windows et les essais en jeu restent à réaliser ; les builds et les tests automatisés sont détaillés dans [VALIDATION.md](VALIDATION.md). Le fichier `SHA256SUMS.txt` joint à la release permet de vérifier le téléchargement avec PowerShell :
 
 ```powershell
-Get-FileHash .\ModShift_0.9.7_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\ModShift_0.9.8_x64-setup.exe -Algorithm SHA256
 ```
 
 ## Développer et vérifier

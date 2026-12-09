@@ -240,6 +240,7 @@ impl Engine {
         let path = paths::target(&self.data, "state.json")?;
         let mut file = NamedTempFile::new_in(&self.data)?;
         serde_json::to_writer(&mut file, &state)?;
+        ensure!(file.as_file().metadata()?.len()<=64*1024*1024,"Catalogue trop volumineux. Supprimez des profils inutiles avant d’enregistrer d’autres configurations.");
         file.as_file().sync_all()?;
         file.persist(path).map_err(|e| e.error)?;
         self.state = state;
