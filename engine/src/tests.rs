@@ -30,7 +30,6 @@ impl Fixture {
             b"synthetic executable marker",
         )?;
 
-        // Start with an isolated state even on a developer machine with real games.
         fs::create_dir_all(&data)?;
         fs::write(
             data.join("state.json"),
@@ -697,5 +696,49 @@ fn folder_replaced_by_file_cannot_be_opened_as_profile_folder() -> Result<()> {
     fs::remove_dir(&folder)?;
     fs::write(&folder, b"not a directory")?;
     assert!(f.engine.profile_folder(&id).is_err());
+    Ok(())
+}
+
+#[test]
+fn rejects_corrupt_recovery_catalog_without_panic() -> Result<()> {
+    let f = Fixture::new()?;
+    let data = f.data.clone();
+    drop(f.engine);
+    let path = data.join("state.json");
+    let mut state: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
+    state["journal"] = serde_json::json!({"id":"corrupt", "steps":[], "attempted":1});
+    fs::write(&path, serde_json::to_vec(&state)?)?;
+    assert!(Engine::open(&data).is_err());
+    assert!(path.exists());
+    Ok(())
+}
+
+#[test]
+fn missing_undo_backup_is_rejected_before_any_target_write() -> Result<()> {
+    let mut f = Fixture::new()?;
+    f.engine
+        .edit_profile(None, "Safe", Some(&f.legacy), false)?;
+    let id = f.engine.state.selected.clone().unwrap();
+    let source = f.temp.path().join("bundle");
+    fs::create_dir(&source)?;
+    for name in ["a.ytd", "b.ytd"] {
+        fs::write(source.join(name), b"new")?;
+        fs::write(f.legacy.join(name), name.as_bytes())?;
+    }
+    f.engine.preview_import(&[source])?;
+    f.engine.install_direct(&id, false)?;
+    f.engine.install_direct(&id, true)?;
+    let hash = f.engine.state.undo[0].before.clone().unwrap();
+    fs::remove_file(f.engine.blob(&hash)?)?;
+    assert!(f.engine.undo_direct().is_err());
+    assert!(f.engine.state.journal.is_none());
+    for name in ["a.ytd", "b.ytd"] {
+        assert_eq!(fs::read(f.legacy.join(name))?, b"new");
+    }
+    let internal = format!("folder-{id}");
+    assert!(f
+        .engine
+        .set_installation(Some(&internal), &f.enhanced)
+        .is_err());
     Ok(())
 }

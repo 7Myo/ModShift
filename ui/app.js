@@ -90,7 +90,7 @@ async function run(task) {
     try {
       state = await api("snapshot");
     } catch {
-      /* Keep original error visible. */
+
     }
   } finally {
     busy = false;
@@ -311,7 +311,7 @@ async function init() {
       if (await tauri.core.invoke("native_material"))
         document.body.classList.add("native-material");
     } catch {
-      /* Opaque material remains available. */
+
     }
   }
   await run(async () => {

@@ -21,3 +21,10 @@
 - Workflows de compilation Windows/NSIS et tests d’interface sur les pull requests.
 - Dernière vérification : refus d’ouvrir un dossier de profil remplacé par un fichier ; 19 tests moteur et 7 tests d’interface réussis.
 - Vérification de l’empreinte de l’original pendant sa sauvegarde avant remplacement.
+
+## 0.9.1 — Revue de sécurité
+- IPC réduit aux fonctions utilisées et restauration legacy bornée.
+- Validation du catalogue et du journal ; limite de lecture du catalogue.
+- Vérification préalable des sauvegardes et protection des chemins d’annulation.
+- Suppression des commentaires du code source.
+- 21 tests moteur et contrôle de compilation Windows réussis.

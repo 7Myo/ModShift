@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File, OpenOptions},
-    io,
+    io::{self, Read},
     path::{Path, PathBuf},
 };
 use tempfile::NamedTempFile;
@@ -159,10 +159,18 @@ impl Engine {
         fs2::FileExt::try_lock_exclusive(&lock)
             .context("ModShift utilise déjà ce dossier de données.")?;
         let state_file = paths::target(&data, "state.json")?;
-        let state = match fs::read(state_file) {
-            Ok(bytes) => serde_json::from_slice(&bytes).context(
-                "Le catalogue ModShift est illisible. Conservez son dossier de données.",
-            )?,
+        let state = match File::open(state_file) {
+            Ok(file) => {
+                let mut bytes = Vec::new();
+                file.take(64 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
+                ensure!(
+                    bytes.len() <= 64 * 1024 * 1024,
+                    "Catalogue trop volumineux. Conservez les données et contactez le support."
+                );
+                serde_json::from_slice(&bytes).context(
+                    "Le catalogue ModShift est illisible. Conservez son dossier de données.",
+                )?
+            }
             Err(e) if e.kind() == io::ErrorKind::NotFound => State::default(),
             Err(e) => return Err(e.into()),
         };
@@ -174,8 +182,8 @@ impl Engine {
             direct_approval: None,
             clean: None,
         };
+        engine.validate_catalog()?;
         fs::create_dir_all(paths::target(&engine.data, "blobs")?)?;
-        // Drafts have no reference in the durable catalog. A killed process may leave one behind.
         let drafts = paths::target(&engine.data, "drafts")?;
         fs::create_dir_all(&drafts)?;
         for entry in fs::read_dir(drafts)? {
@@ -268,6 +276,13 @@ impl Engine {
         );
         let mut next = self.state.clone();
         if let Some(id) = id {
+            ensure!(
+                !next
+                    .undo
+                    .iter()
+                    .any(|step| step.destination.installation == id),
+                "Ce chemin est nécessaire à l’annulation de la dernière installation."
+            );
             ensure!(
                 !next
                     .managed
@@ -502,6 +517,10 @@ impl Engine {
 
     fn resolve(&self, destination: &Destination) -> Result<PathBuf> {
         let installation = self.installation(&destination.installation)?;
+        ensure!(
+            !paths::overlap(&installation.root, &self.data),
+            "La destination chevauche les données ModShift."
+        );
         paths::target(&installation.root, &destination.relative)
     }
 

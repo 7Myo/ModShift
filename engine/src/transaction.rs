@@ -25,9 +25,9 @@ pub(crate) struct Step {
 
 #[derive(Clone, Deserialize, Serialize)]
 pub(crate) struct Journal {
-    id: String,
-    steps: Vec<Step>,
-    attempted: usize,
+    pub(crate) id: String,
+    pub(crate) steps: Vec<Step>,
+    pub(crate) attempted: usize,
 }
 
 impl Engine {
@@ -144,6 +144,12 @@ impl Engine {
     pub(crate) fn execute(&mut self, steps: Vec<Step>, mut next: crate::State) -> Result<()> {
         self.ready()?;
         detect::ensure_closed()?;
+        for step in &steps {
+            self.check(&step.destination, &step.before)?;
+            for digest in [&step.before, &step.after].into_iter().flatten() {
+                self.verified_blob(digest)?;
+            }
+        }
         let id = Uuid::new_v4().simple().to_string();
         let journal = Journal {
             id: id.clone(),
@@ -198,6 +204,10 @@ impl Engine {
             .journal
             .clone()
             .context("Aucune opération en attente.")?;
+        ensure!(
+            journal.attempted <= journal.steps.len(),
+            "Journal de récupération incohérent. Sauvegardes conservées."
+        );
         for index in (0..journal.attempted).rev() {
             detect::ensure_closed()?;
             let step = &journal.steps[index];
@@ -279,7 +289,6 @@ impl Engine {
                 );
                 self.check(&step.destination, before)?;
                 if before.is_none() {
-                    // Atomic no-clobber publication for a target expected to be absent.
                     fs::hard_link(&temporary, &path)?;
                     fs::remove_file(&temporary)?;
                 } else {

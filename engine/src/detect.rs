@@ -63,7 +63,6 @@ pub fn discover() -> Vec<Installation> {
     #[cfg(windows)]
     windows_locations(&mut found);
 
-    // A portable FiveM instance may only be discoverable via its running executable.
     let mut system = System::new();
     system.refresh_processes(ProcessesToUpdate::All, true);
     for (_, process) in system

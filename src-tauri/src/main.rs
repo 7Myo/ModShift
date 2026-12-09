@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use modshift_engine::{Engine, Selection};
+use modshift_engine::Engine;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{path::PathBuf, sync::Mutex};
@@ -28,42 +28,12 @@ enum Request {
         replace: bool,
     },
     UndoDirect,
-    Detect,
-    SetInstallation {
-        id: Option<String>,
-        path: PathBuf,
-    },
-    CreateProfile {
-        name: String,
-    },
-    RemoveEntry {
-        profile: String,
-        entry: String,
-    },
     PreviewImport {
         sources: Vec<PathBuf>,
     },
     CancelImport,
-    CommitImport {
-        profile: String,
-        selections: Vec<Selection>,
-        replace: bool,
-    },
-    Activate {
-        profile: Option<String>,
-    },
     Recover,
-    PreviewClean {
-        installation: String,
-        reference: Option<PathBuf>,
-    },
-    CommitClean {
-        token: String,
-        selection: Vec<String>,
-    },
-    RestoreQuarantine {
-        id: String,
-    },
+    RestoreLegacy,
 }
 
 fn dispatch(engine: &mut Engine, request: Request) -> anyhow::Result<Value> {
@@ -83,41 +53,12 @@ fn dispatch(engine: &mut Engine, request: Request) -> anyhow::Result<Value> {
             )
         }
         Request::UndoDirect => engine.undo_direct()?,
-        Request::Detect => engine.detect()?,
-        Request::SetInstallation { id, path } => engine.set_installation(id.as_deref(), &path)?,
-        Request::CreateProfile { name } => {
-            return Ok(json!({
-                "profile": engine.create_profile(&name)?,
-                "state": engine.snapshot()
-            }))
-        }
-        Request::RemoveEntry { profile, entry } => engine.remove_entry(&profile, &entry)?,
         Request::PreviewImport { sources } => {
             return Ok(serde_json::to_value(engine.preview_import(&sources)?)?)
         }
         Request::CancelImport => engine.cancel_import(),
-        Request::CommitImport {
-            profile,
-            selections,
-            replace,
-        } => {
-            return Ok(json!({
-                "result": engine.commit_import(&profile, &selections, replace)?,
-                "state": engine.snapshot(),
-            }));
-        }
-        Request::Activate { profile } => engine.activate(profile.as_deref())?,
         Request::Recover => engine.recover()?,
-        Request::PreviewClean {
-            installation,
-            reference,
-        } => {
-            return Ok(serde_json::to_value(
-                engine.preview_clean(&installation, reference.as_deref())?,
-            )?);
-        }
-        Request::CommitClean { token, selection } => engine.commit_clean(&token, &selection)?,
-        Request::RestoreQuarantine { id } => engine.restore_quarantine(&id)?,
+        Request::RestoreLegacy => engine.activate(None)?,
     }
     Ok(serde_json::to_value(engine.snapshot())?)
 }

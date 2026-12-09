@@ -1,5 +1,4 @@
 const { test, expect } = require("@playwright/test");
-// A deterministic IPC adapter tests presentation only. Rust tests exercise real disk writes.
 async function boot(page, empty = false, mode = null) {
   await page.addInitScript(
     ({ empty, mode }) => {

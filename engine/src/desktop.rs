@@ -1,8 +1,56 @@
-//! Direct folder installs reuse the validated staging, blob store and durable rollback journal.
 use crate::*;
 use transaction::Step;
 
 impl Engine {
+    pub(crate) fn validate_catalog(&self) -> Result<()> {
+        let mut ids = BTreeSet::new();
+        for installation in &self.state.installations {
+            ensure!(
+                ids.insert(&installation.id),
+                "Identifiants de destination dupliqués dans le catalogue."
+            );
+            ensure!(
+                installation.root.is_absolute() && !paths::overlap(&installation.root, &self.data),
+                "Destination du catalogue invalide."
+            );
+        }
+        let mut profiles = BTreeSet::new();
+        for profile in &self.state.profiles {
+            ensure!(
+                profiles.insert(&profile.id),
+                "Identifiants de profil dupliqués dans le catalogue."
+            );
+        }
+        if let Some(journal) = &self.state.journal {
+            ensure!(
+                journal.attempted <= journal.steps.len() && journal.steps.len() <= 40_000,
+                "Journal de récupération incohérent. Sauvegardes conservées."
+            );
+            ensure!(
+                !journal.id.is_empty()
+                    && journal.id.len() <= 128
+                    && journal
+                        .id
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_'),
+                "Identifiant du journal invalide."
+            );
+        }
+        for step in self
+            .state
+            .undo
+            .iter()
+            .chain(self.state.journal.iter().flat_map(|j| &j.steps))
+        {
+            paths::relative(&step.destination.relative)?;
+            self.installation(&step.destination.installation)?;
+            for digest in [&step.before, &step.after].into_iter().flatten() {
+                self.blob(digest)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn edit_profile(
         &mut self,
         id: Option<&str>,
@@ -79,7 +127,6 @@ impl Engine {
     pub fn delete_profile(&mut self, id: &str) -> Result<()> {
         self.ready()?;
         let mut next = self.state.clone();
-        // Metadata only: installed files, legacy managed files and backups stay untouched.
         next.profiles.retain(|p| p.id != id);
         if next.selected.as_deref() == Some(id) {
             next.selected = next.profiles.first().map(|p| p.id.clone());
@@ -97,7 +144,7 @@ impl Engine {
             .context("Choisissez un dossier pour ce profil.")?;
         let root = paths::root(folder)?;
         ensure!(
-            root.is_dir(),
+            root.is_dir() && !paths::overlap(&root, &self.data),
             "Le dossier du profil n’est plus un dossier accessible."
         );
         Ok(root)
@@ -123,7 +170,6 @@ impl Engine {
                 "Plusieurs fichiers ciblent {relative}."
             );
             let path = paths::target(&folder, &relative)?;
-            // Legacy managed destinations must remain recoverable by the previous engine.
             ensure!(!self.state.managed.values().any(|m| self.resolve(&m.destination).is_ok_and(|p| paths::equivalent(&p, &path))), "Ce fichier est géré par un ancien profil : restaurez Vanilla avec la version précédente avant de le remplacer.");
             let before = paths::hash(&path)?;
             fingerprint.push((path.clone(), before.clone()));
@@ -168,7 +214,6 @@ impl Engine {
             });
         }
         let mut next = self.state.clone();
-        // Internal destination roots let the existing journal recover interrupted direct installs.
         if !next.installations.iter().any(|i| i.id == installation) {
             next.installations.push(Installation {
                 id: installation.clone(),
@@ -188,7 +233,6 @@ impl Engine {
             );
             existing.root = folder;
         }
-        // Persist roots before the write journal; no destination files have been changed yet.
         self.save(next.clone())?;
         next.undo = steps.clone();
         let installed = steps.len();

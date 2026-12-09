@@ -44,7 +44,6 @@ pub(crate) fn is_link(meta: &Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
-        // Includes junctions and other reparse points, even when not symlinks.
         meta.file_attributes() & 0x400 != 0
     }
     #[cfg(not(windows))]
@@ -75,7 +74,6 @@ pub(crate) fn root(path: &Path) -> Result<PathBuf> {
     Ok(dunce_canonicalize(path)?)
 }
 
-// Keep regular drive paths suitable for display and Windows shell dialogs.
 fn dunce_canonicalize(path: &Path) -> io::Result<PathBuf> {
     let canonical = fs::canonicalize(path)?;
     #[cfg(windows)]
