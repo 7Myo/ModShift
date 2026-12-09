@@ -321,9 +321,11 @@ async function run(task) {
     const message = e instanceof Error ? e.message : String(e);
     if ($("#app").classList.contains("manage")) {
       errorMessage = message;
-      $("#panel-error-text").textContent =
-        message.length > 70 ? message.slice(0, 70) + "…" : message;
-      $("#panel-error").hidden = false;
+      showInspector(
+        [["Erreur", message]],
+        lastView,
+        "L’opération n’a pas abouti",
+      );
     } else {
       $("#error-details").hidden = false;
       errorMessage = message;

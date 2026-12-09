@@ -325,7 +325,7 @@ test("unresolved errors persist without empty created profile", async ({
   await page.locator("#continue-target").click();
   await page.locator("#profile-name").fill("Ambigu");
   await page.locator("#save-profile").click();
-  await expect(page.locator("#panel-error")).toContainText(
+  await expect(page.locator("#inspector-value")).toContainText(
     "Destination non déterminable",
   );
   await page.screenshot({ path: "artifacts/profile-error.png" });
@@ -597,4 +597,22 @@ test("small applied and error views stay inside the window", async ({
     expect(item.y).toBeGreaterThanOrEqual(rects.box.y);
     expect(item.bottom).toBeLessThanOrEqual(rects.box.bottom + 1);
   }
+});
+
+test("small creation errors use a dedicated page and preserve draft on return", async ({
+  page,
+}) => {
+  await boot(page, "save-error");
+  await page.setViewportSize({ width: 390, height: 350 });
+  await newFiles(page);
+  await page.locator("#continue-files").click();
+  await page.locator("#continue-target").click();
+  await page.locator("#profile-name").fill("Mon profil");
+  await page.locator("#save-profile").click();
+  await expect(page.locator("#file-inspector")).toBeVisible();
+  await assertNoScroll(page);
+  await page.screenshot({ path: "artifacts/small-error.png" });
+  await page.locator("#tools-back").click();
+  await expect(page.locator("#profile-name")).toHaveValue("Mon profil");
+  await assertNoScroll(page);
 });

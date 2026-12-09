@@ -52,7 +52,7 @@ Profils et sauvegardes persistent dans `%LOCALAPPDATA%/org.modshift.desktop`. Il
 
 Les limites d’import sont de 100 sources, 6 000 fichiers, 4 Gio au total et 2 Gio par fichier. Les chemins, archives, liens et empreintes sont contrôlés. Les sauvegardes ne sont pas purgées automatiquement.
 
-52 tests moteur locaux et 23 tests d’interface couvrent le parcours actuel ; Windows ajoute le test de fichier verrouillé. Les anciens scénarios de sécurité et de restauration restent dans la suite moteur. Les tests utilisent des fichiers synthétiques sur disque, pas les fichiers propriétaires des jeux. Les captures utilisent l’interface locale avec un adaptateur IPC de test. [Validation et limites](VALIDATION.md).
+52 tests moteur locaux et 24 tests d’interface couvrent le parcours actuel ; Windows ajoute le test de fichier verrouillé. Les anciens scénarios de sécurité et de restauration restent dans la suite moteur. Les tests utilisent des fichiers synthétiques sur disque, pas les fichiers propriétaires des jeux. Les captures utilisent l’interface locale avec un adaptateur IPC de test. [Validation et limites](VALIDATION.md).
 
 ## Développement
 
@@ -83,3 +83,5 @@ La police Inter est embarquée localement sous [licence OFL](ui/assets/fonts/OFL
 ![Miniatures de palettes](docs/screenshots/v1.2.0/appearance-palettes-1.png)
 
 ![Palettes colorées](docs/screenshots/v1.2.0/appearance-palettes-2.png)
+
+Les erreurs détaillées s’ouvrent dans leur propre vue paginée. Le bouton Retour conserve les fichiers et le nom du profil ; le formulaire n’est pas comprimé par un long message d’erreur.

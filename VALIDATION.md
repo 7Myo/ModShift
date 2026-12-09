@@ -52,4 +52,6 @@ Refus d’une confirmation après changement de version GTA, annulation conserv�
 
 ## Apparence 1.2.0
 
-23 tests d’interface réussis : parcours fichiers, confirmation et annulation, erreurs, pagination et absence de débordement, palettes, persistance après rechargement, conservation du brouillon, réglage des animations et icônes SVG. Les douze palettes sont parcourues à 390 × 350. Compilation croisée Windows réussie. Audits npm/RustSec sans vulnérabilité connue ; les avertissements transitifs de maintenance restent présents. Les 52 tests moteur locaux de la refonte sont conservés (53 sous Windows). Une galerie de 32 captures de démonstration est fournie. Les essais interactifs Windows et les essais en jeu restent à réaliser.
+24 tests d’interface réussis : parcours fichiers, confirmation et annulation, erreurs, pagination et absence de débordement, palettes, persistance après rechargement, conservation du brouillon, réglage des animations et icônes SVG. Les douze palettes sont parcourues à 390 × 350. Compilation croisée Windows réussie. Audits npm/RustSec sans vulnérabilité connue ; les avertissements transitifs de maintenance restent présents. Les 52 tests moteur locaux de la refonte sont conservés (53 sous Windows). Une galerie de 33 captures de démonstration est fournie. Les essais interactifs Windows et les essais en jeu restent à réaliser.
+
+Le contrôle final de la 1.2.0 ajoute le scénario d’erreur à 390 × 350 et vérifie le retour au nom saisi. Les 24 tests d’interface passent.

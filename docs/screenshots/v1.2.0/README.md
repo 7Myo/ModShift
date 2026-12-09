@@ -1,6 +1,6 @@
 # ModShift 1.2.0 — Galerie
 
-32 captures de présentation de l’interface locale, avec des données et un adaptateur IPC réservés aux tests. Les vues compactes font 390 × 350 pixels. Ce ne sont ni des essais natifs Windows ni des captures en jeu.
+33 captures de présentation de l’interface locale, avec des données et un adaptateur IPC réservés aux tests. Les vues compactes font 390 × 350 pixels. Ce ne sont ni des essais natifs Windows ni des captures en jeu.
 
 ## Accueil clair
 
@@ -130,3 +130,7 @@
 
 ![Palette Brume](palette-11.png)
 
+
+## Erreur en petite fenêtre
+
+![Erreur paginée et retour sans perdre le brouillon](small-error.png)
