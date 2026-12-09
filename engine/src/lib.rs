@@ -1,5 +1,6 @@
 mod catalog;
 mod clean;
+mod desktop;
 mod detect;
 mod import;
 mod paths;
@@ -66,6 +67,8 @@ pub struct Profile {
     pub id: String,
     pub name: String,
     pub entries: Vec<Entry>,
+    #[serde(default)]
+    pub folder: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -79,6 +82,10 @@ pub struct Quarantined {
 
 #[derive(Clone, Default, Deserialize, Serialize)]
 struct State {
+    #[serde(default)]
+    selected: Option<String>,
+    #[serde(default)]
+    undo: Vec<transaction::Step>,
     initialized: bool,
     installations: Vec<Installation>,
     profiles: Vec<Profile>,
@@ -91,6 +98,8 @@ struct State {
 
 #[derive(Serialize)]
 pub struct Snapshot {
+    selected: Option<String>,
+    can_undo: bool,
     installations: Vec<Installation>,
     profiles: Vec<Profile>,
     active: Option<String>,
@@ -132,6 +141,7 @@ pub struct Engine {
     state: State,
     _lock: File,
     draft: Option<Draft>,
+    direct_approval: Option<Vec<(PathBuf, Option<String>)>>,
     clean: Option<clean::CleanPlan>,
 }
 
@@ -161,6 +171,7 @@ impl Engine {
             state,
             _lock: lock,
             draft: None,
+            direct_approval: None,
             clean: None,
         };
         fs::create_dir_all(paths::target(&engine.data, "blobs")?)?;
@@ -182,6 +193,8 @@ impl Engine {
 
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
+            selected: self.state.selected.clone(),
+            can_undo: !self.state.undo.is_empty(),
             installations: self.state.installations.clone(),
             profiles: self.state.profiles.clone(),
             active: if self.state.journal.is_none() {
@@ -307,6 +320,7 @@ impl Engine {
             id: id.clone(),
             name: name.into(),
             entries: Vec::new(),
+            folder: None,
         });
         self.save(next)?;
         Ok(id)
@@ -340,6 +354,7 @@ impl Engine {
     pub fn preview_import(&mut self, sources: &[PathBuf]) -> Result<ImportPreview> {
         self.ready()?;
         self.draft = None;
+        self.direct_approval = None;
         ensure!(
             !sources.iter().any(|source| {
                 paths::root(source).is_ok_and(|source| paths::overlap(&self.data, &source))
@@ -356,6 +371,7 @@ impl Engine {
 
     pub fn cancel_import(&mut self) {
         self.draft = None;
+        self.direct_approval = None;
     }
 
     pub fn commit_import(
@@ -469,6 +485,7 @@ impl Engine {
         }
         self.save(next)?;
         self.draft = None;
+        self.direct_approval = None;
         Ok(ImportResult {
             conflicts: Vec::new(),
             added,

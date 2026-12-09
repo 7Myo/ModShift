@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,6 +20,7 @@ jobs:
         with:
           node-version: '24'
       - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@v2
       - run: npm ci
       - run: cargo test -p modshift-engine --locked
       - run: npm run build -- --ci

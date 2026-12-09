@@ -557,3 +557,145 @@ fn enhanced_link_blocks_fivem_deployment() -> Result<()> {
     assert!(!f.fivem.join("mods/visual.rpf").exists());
     Ok(())
 }
+
+#[test]
+fn direct_install_conflict_duplicates_undo_and_persistence() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let folder = f.temp.path().join("mods");
+    fs::create_dir(&folder)?;
+    let input = f.temp.path().join("texture.ytd");
+    fs::write(&input, b"new texture")?;
+    f.engine
+        .edit_profile(None, "Mon jeu", Some(&folder), false)?;
+    let id = f.engine.state.selected.clone().unwrap();
+    f.engine.preview_import(std::slice::from_ref(&input))?;
+    f.engine.install_direct(&id, false)?;
+    assert_eq!(fs::read(folder.join("texture.ytd"))?, b"new texture");
+    f.engine.preview_import(std::slice::from_ref(&input))?;
+    let duplicate = serde_json::to_value(f.engine.install_direct(&id, false)?)?;
+    assert_eq!(duplicate["duplicates"], 1);
+    assert!(!f.engine.state.undo.is_empty());
+    f.engine.undo_direct()?;
+    assert!(!folder.join("texture.ytd").exists());
+    fs::write(folder.join("texture.ytd"), b"original")?;
+    f.engine.preview_import(std::slice::from_ref(&input))?;
+    let conflict = serde_json::to_value(f.engine.install_direct(&id, false)?)?;
+    assert_eq!(conflict["conflicts"].as_array().unwrap().len(), 1);
+    assert_eq!(fs::read(folder.join("texture.ytd"))?, b"original");
+    f.engine.install_direct(&id, true)?;
+    drop(f.engine);
+    let mut reopened = Engine::open(&f.data)?;
+    assert_eq!(reopened.state.selected.as_deref(), Some(id.as_str()));
+    reopened.undo_direct()?;
+    assert_eq!(fs::read(folder.join("texture.ytd"))?, b"original");
+    reopened.delete_profile(&id)?;
+    assert!(folder.join("texture.ytd").exists());
+    Ok(())
+}
+
+#[test]
+fn direct_refuses_stale_confirmation_and_external_changes_on_undo() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let folder = f.temp.path().join("mods");
+    fs::create_dir(&folder)?;
+    let input = f.temp.path().join("a.txt");
+    fs::write(&input, b"incoming")?;
+    fs::write(folder.join("a.txt"), b"before")?;
+    f.engine.edit_profile(None, "Test", Some(&folder), false)?;
+    let id = f.engine.state.selected.clone().unwrap();
+    f.engine.preview_import(std::slice::from_ref(&input))?;
+    f.engine.install_direct(&id, false)?;
+    fs::write(folder.join("a.txt"), b"changed")?;
+    assert!(f.engine.install_direct(&id, true).is_err());
+    f.engine.preview_import(std::slice::from_ref(&input))?;
+    f.engine.install_direct(&id, false)?;
+    f.engine.install_direct(&id, true)?;
+    fs::write(folder.join("a.txt"), b"external")?;
+    assert!(f.engine.undo_direct().is_err());
+    assert_eq!(fs::read(folder.join("a.txt"))?, b"external");
+    Ok(())
+}
+
+#[test]
+fn direct_profile_validation_duplication_and_legacy_migration() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let id = f.engine.create_profile("Ancien profil")?;
+    assert!(f.engine.state.profiles[0].folder.is_none());
+    assert!(f
+        .engine
+        .edit_profile(None, "Bad", Some(&f.data), false)
+        .is_err());
+    f.engine
+        .edit_profile(Some(&id), "Ancien profil", Some(&f.legacy), false)?;
+    f.engine.edit_profile(Some(&id), "Copie", None, true)?;
+    assert_eq!(f.engine.state.profiles.len(), 2);
+    assert_ne!(f.engine.state.selected.as_deref(), Some(id.as_str()));
+    f.engine.select_profile(&id)?;
+    drop(f.engine);
+    let reopened = Engine::open(&f.data)?;
+    assert_eq!(reopened.state.profiles.len(), 2);
+    assert_eq!(reopened.state.selected.as_deref(), Some(id.as_str()));
+    Ok(())
+}
+
+#[test]
+fn direct_zip_multi_file_install_and_safe_target_validation() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let folder = f.temp.path().join("mods");
+    fs::create_dir(&folder)?;
+    f.engine
+        .edit_profile(None, "Archive", Some(&folder), false)?;
+    let id = f.engine.state.selected.clone().unwrap();
+    let archive = f.temp.path().join("pack.zip");
+    let mut zip = ZipWriter::new(File::create(&archive)?);
+    zip.start_file("textures/a.ytd", SimpleFileOptions::default())?;
+    zip.write_all(b"texture")?;
+    zip.start_file("readme.txt", SimpleFileOptions::default())?;
+    zip.write_all(b"instructions")?;
+    zip.finish()?;
+    f.engine.preview_import(&[archive])?;
+    let result = serde_json::to_value(f.engine.install_direct(&id, false)?)?;
+    assert_eq!(result["installed"], 2);
+    assert_eq!(fs::read(folder.join("textures/a.ytd"))?, b"texture");
+    f.engine.undo_direct()?;
+    assert!(!folder.join("textures/a.ytd").exists());
+    assert!(!folder.join("readme.txt").exists());
+    let target = f.temp.path().join("file.txt");
+    fs::write(&target, b"not a folder")?;
+    assert!(f
+        .engine
+        .edit_profile(None, "Invalid", Some(&target), false)
+        .is_err());
+    Ok(())
+}
+
+#[test]
+fn reads_pre_glass_catalog_without_new_fields() -> Result<()> {
+    let f = Fixture::new()?;
+    let data = f.data.clone();
+    drop(f.engine);
+    let path = data.join("state.json");
+    let mut old: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
+    old.as_object_mut().unwrap().remove("selected");
+    old.as_object_mut().unwrap().remove("undo");
+    fs::write(path, serde_json::to_vec(&old)?)?;
+    let engine = Engine::open(&data)?;
+    assert_eq!(engine.state.installations.len(), 3);
+    assert!(engine.state.selected.is_none());
+    assert!(engine.state.undo.is_empty());
+    Ok(())
+}
+
+#[test]
+fn folder_replaced_by_file_cannot_be_opened_as_profile_folder() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let folder = f.temp.path().join("mods");
+    fs::create_dir(&folder)?;
+    f.engine
+        .edit_profile(None, "Folder", Some(&folder), false)?;
+    let id = f.engine.state.selected.clone().unwrap();
+    fs::remove_dir(&folder)?;
+    fs::write(&folder, b"not a directory")?;
+    assert!(f.engine.profile_folder(&id).is_err());
+    Ok(())
+}
