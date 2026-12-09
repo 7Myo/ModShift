@@ -95,7 +95,12 @@ impl Engine {
             .find(|p| p.id == id)
             .and_then(|p| p.folder.as_ref())
             .context("Choisissez un dossier pour ce profil.")?;
-        paths::root(folder)
+        let root = paths::root(folder)?;
+        ensure!(
+            root.is_dir(),
+            "Le dossier du profil n’est plus un dossier accessible."
+        );
+        Ok(root)
     }
 
     pub fn install_direct(&mut self, id: &str, replace: bool) -> Result<ValueResult> {

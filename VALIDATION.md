@@ -4,9 +4,9 @@ Date : 9 décembre 2026. Environnement de développement : Debian 13, Node 24, R
 
 ## Résultats locaux
 
-- `cargo test -p modshift-engine --locked` : 18 tests réussis. Écritures réelles, ZIP, collisions, confirmations périmées, annulation et persistance, anciens catalogues, protections des chemins et récupération après arrêt de processus.
+- `cargo test -p modshift-engine --locked` : 19 tests réussis. Écritures réelles, ZIP, collisions, confirmations périmées, annulation et persistance, anciens catalogues, protections des chemins et récupération après arrêt de processus.
 - `cargo check -p modshift --target x86_64-pc-windows-gnu --locked` : réussi. Les ressources Windows ont été compilées par GNU windres (outil extrait dans un dossier utilisateur), avec GCC comme préprocesseur. Il s’agit d’une vérification de compilation, pas d’une exécution Windows ni d’une édition de liens de l’application complète.
-- `npm test` : tests Chromium avec adaptateur IPC de présentation ; les appels disque réels sont testés séparément dans Rust. Captures dans `artifacts/` (ignorées par Git, conservées comme artefact du workflow Interface).
+- `npm test` : 7 tests réussis sous Chromium avec adaptateur IPC de présentation ; les appels disque réels sont testés séparément dans Rust. Captures dans `artifacts/` (ignorées par Git, conservées comme artefact du workflow Interface).
 - Inspection visuelle des deux panneaux en thèmes clair et sombre à 540 × 376 pixels de contenu (la fenêtre native ajoute sa barre de titre). Vérification complémentaire à 390 × 306. Les états de conflit et d’erreur font aussi l’objet de captures.
 - `node --check ui/app.js` et formatage Rust.
 

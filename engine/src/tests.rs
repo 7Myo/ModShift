@@ -685,3 +685,17 @@ fn reads_pre_glass_catalog_without_new_fields() -> Result<()> {
     assert!(engine.state.undo.is_empty());
     Ok(())
 }
+
+#[test]
+fn folder_replaced_by_file_cannot_be_opened_as_profile_folder() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let folder = f.temp.path().join("mods");
+    fs::create_dir(&folder)?;
+    f.engine
+        .edit_profile(None, "Folder", Some(&folder), false)?;
+    let id = f.engine.state.selected.clone().unwrap();
+    fs::remove_dir(&folder)?;
+    fs::write(&folder, b"not a directory")?;
+    assert!(f.engine.profile_folder(&id).is_err());
+    Ok(())
+}
