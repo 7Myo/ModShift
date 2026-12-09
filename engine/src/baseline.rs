@@ -1,0 +1,574 @@
+use crate::transaction::Step;
+use crate::*;
+
+#[derive(Clone, Deserialize, Serialize)]
+pub(crate) struct Reference {
+    pub(crate) root: PathBuf,
+    pub(crate) files: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+pub(crate) struct BaseRecord {
+    pub(crate) installation: String,
+    game: Game,
+    pub(crate) reference: Option<Reference>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+pub(crate) struct Captured {
+    pub(crate) base: String,
+    pub(crate) files: BTreeMap<String, String>,
+    pub(crate) removed: BTreeSet<String>,
+    pub(crate) partial: bool,
+}
+
+pub(crate) struct RestorePlan {
+    token: String,
+    target: String,
+    steps: Vec<Step>,
+    current: Captured,
+}
+
+#[derive(Serialize)]
+pub struct BaseView {
+    pub base: String,
+    pub ready: bool,
+    pub detected: usize,
+    pub modified: usize,
+    pub partial: bool,
+    pub reference: Option<PathBuf>,
+    pub game: Game,
+}
+
+#[derive(Serialize)]
+pub struct RestorePreview {
+    pub token: String,
+    pub changes: Vec<String>,
+    pub partial: bool,
+}
+
+fn personal(relative: &str) -> bool {
+    let lower = relative.to_lowercase();
+    let filename = lower.rsplit('/').next().unwrap_or(&lower);
+    if matches!(filename, "reshade.ini" | "enbseries.ini" | "enblocal.ini") {
+        return false;
+    }
+    if [
+        "mods/",
+        "addons/",
+        "plugins/",
+        "scripts/",
+        "reshade-shaders/",
+    ]
+    .iter()
+    .any(|p| lower.starts_with(p))
+        && matches!(filename.rsplit('.').next(), Some("ini" | "cfg"))
+    {
+        return false;
+    }
+    clean::protected(&lower)
+}
+
+fn mod_candidate(game: Game, relative: &str) -> bool {
+    let lower = relative.to_lowercase();
+    if personal(relative) {
+        return false;
+    }
+    clean::safe_candidate(game, &lower)
+        || [
+            "mods/",
+            "addons/",
+            "plugins/",
+            "scripts/",
+            "reshade-shaders/",
+        ]
+        .iter()
+        .any(|p| lower.starts_with(p))
+        || matches!(
+            lower.as_str(),
+            "dxgi.dll"
+                | "d3d11.dll"
+                | "d3d12.dll"
+                | "dinput8.dll"
+                | "scripthookv.dll"
+                | "reshade.ini"
+                | "enbseries.ini"
+                | "enblocal.ini"
+        )
+}
+
+impl Engine {
+    pub fn refresh_base_profiles(&mut self) -> Result<()> {
+        if self.state.journal.is_some() {
+            return Ok(());
+        }
+        self.detect()?;
+        let roots: Vec<_> = self
+            .state
+            .installations
+            .iter()
+            .map(|i| i.root.clone())
+            .chain(self.state.profiles.iter().filter_map(|p| p.folder.clone()))
+            .collect();
+        for path in roots {
+            if let Ok((game, root)) = detect::validate(&path) {
+                if paths::overlap(&root, &self.data) {
+                    continue;
+                }
+                self.ensure_base(game, &root)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn discover_folder_base(&mut self, folder: &Path) -> Result<Option<String>> {
+        self.ready()?;
+        let detected = detect::validate(folder).or_else(|e| {
+            if folder
+                .file_name()
+                .is_some_and(|n| n.eq_ignore_ascii_case("mods"))
+            {
+                detect::validate(folder.parent().context("Dossier parent absent.")?)
+            } else {
+                Err(e)
+            }
+        });
+        match detected {
+            Ok((game, root)) => self.ensure_base(game, &root).map(Some),
+            Err(_) => Ok(None),
+        }
+    }
+
+    fn ensure_base(&mut self, game: Game, root: &Path) -> Result<String> {
+        use sha2::{Digest, Sha256};
+        ensure!(
+            !paths::overlap(root, &self.data),
+            "Destination Vanilla invalide."
+        );
+        let id = format!(
+            "base-{:x}",
+            Sha256::digest(root.to_string_lossy().to_lowercase().as_bytes())
+        );
+        if self.state.bases.contains_key(&id) {
+            return Ok(id);
+        }
+        let mut next = self.state.clone();
+        let installation = format!("game-{}", Uuid::new_v4().simple());
+        next.installations.push(Installation {
+            id: installation.clone(),
+            game,
+            root: root.to_owned(),
+        });
+        let game_name = match game {
+            Game::FiveM => "FiveM",
+            Game::Legacy => "GTA V Legacy",
+            Game::Enhanced => "GTA V Enhanced",
+        };
+        next.profiles.push(Profile {
+            id: id.clone(),
+            name: format!("{game_name} · Vanilla"),
+            entries: vec![],
+            kind: ProfileKind::Base,
+            base_id: Some(id.clone()),
+            folder: Some(root.to_owned()),
+        });
+        next.bases.insert(
+            id.clone(),
+            BaseRecord {
+                installation,
+                game,
+                reference: None,
+            },
+        );
+        self.save(next)?;
+        Ok(id)
+    }
+
+    fn base_for_profile(&self, id: &str) -> Result<String> {
+        self.state
+            .profiles
+            .iter()
+            .find(|p| p.id == id)
+            .and_then(|p| p.base_id.clone())
+            .context("Aucune installation Vanilla associée.")
+    }
+
+    fn root_files(&self, root: &Path, only_mods: Option<Game>) -> Result<BTreeMap<String, String>> {
+        let root = paths::root(root)?;
+        ensure!(
+            !paths::overlap(&root, &self.data),
+            "Ce dossier chevauche les données ModShift."
+        );
+        let mut files = BTreeMap::new();
+        for (_, file) in clean::scan(&root)? {
+            if personal(&file.relative)
+                || only_mods.is_some_and(|game| !mod_candidate(game, &file.relative))
+            {
+                continue;
+            }
+            ensure!(
+                !file.link,
+                "Un lien empêche l’inventaire : {}",
+                file.relative
+            );
+            let hash = paths::hash(&file.path)?.context("Fichier disparu pendant l’inventaire.")?;
+            files.insert(file.relative, hash);
+        }
+        Ok(files)
+    }
+
+    pub fn set_base_reference(&mut self, id: &str, reference: &Path) -> Result<()> {
+        self.ready()?;
+        let base_id = self.base_for_profile(id)?;
+        let base = self
+            .state
+            .bases
+            .get(&base_id)
+            .context("Profil Vanilla absent.")?;
+        ensure!(!self.state.saved.values().any(|s|s.base==base_id && !s.partial),"Une référence est déjà utilisée par des profils. Conservez-la pour garantir leurs restaurations.");
+        let (game, reference) = detect::validate(reference)?;
+        let target = &self.installation(&base.installation)?.root;
+        ensure!(
+            game == base.game
+                && !paths::overlap(&reference, target)
+                && !paths::overlap(&reference, &self.data),
+            "Choisissez une copie propre distincte de la même édition."
+        );
+        let marker = match game {
+            Game::Legacy => Some("GTA5.exe"),
+            Game::Enhanced => Some("GTA5_Enhanced.exe"),
+            Game::FiveM => None,
+        };
+        if let Some(marker) = marker {
+            ensure!(
+                paths::hash(&paths::target(target, marker)?)?
+                    == paths::hash(&paths::target(&reference, marker)?)?,
+                "La référence doit correspondre à la même version du jeu."
+            );
+        }
+        let files = self.root_files(&reference, None)?;
+        ensure!(
+            !files.is_empty(),
+            "La référence ne contient aucun fichier de jeu exploitable."
+        );
+        let mut next = self.state.clone();
+        next.bases.get_mut(&base_id).unwrap().reference = Some(Reference {
+            root: reference,
+            files,
+        });
+        self.base_plan = None;
+        self.save(next)
+    }
+
+    fn capture_image(&self, base_id: &str) -> Result<Captured> {
+        let base = self
+            .state
+            .bases
+            .get(base_id)
+            .context("Profil Vanilla absent.")?;
+        let root = &self.installation(&base.installation)?.root;
+        let current = self.root_files(
+            root,
+            if base.reference.is_none() {
+                Some(base.game)
+            } else {
+                None
+            },
+        )?;
+        let mut image = Captured {
+            base: base_id.into(),
+            files: BTreeMap::new(),
+            removed: BTreeSet::new(),
+            partial: base.reference.is_none(),
+        };
+        for (relative, hash) in &current {
+            let expected = base.reference.as_ref().and_then(|r| r.files.get(relative));
+            if expected == Some(hash) {
+                continue;
+            }
+            if expected.is_some() || mod_candidate(base.game, relative) {
+                ensure!(
+                    &self.backup_known(&paths::target(root, relative)?, hash)? == hash,
+                    "Un fichier a changé pendant sa sauvegarde : {relative}"
+                );
+                image.files.insert(relative.clone(), hash.clone());
+            }
+        }
+        if let Some(reference) = &base.reference {
+            image.removed.extend(
+                reference
+                    .files
+                    .keys()
+                    .filter(|name| !current.contains_key(*name))
+                    .cloned(),
+            );
+        }
+        Ok(image)
+    }
+
+    pub fn base_view(&self, id: &str) -> Result<BaseView> {
+        let base_id = self.base_for_profile(id)?;
+        let base = self
+            .state
+            .bases
+            .get(&base_id)
+            .context("Profil Vanilla absent.")?;
+        let root = &self.installation(&base.installation)?.root;
+        let current = self.root_files(
+            root,
+            if base.reference.is_none() {
+                Some(base.game)
+            } else {
+                None
+            },
+        )?;
+        let detected = current
+            .keys()
+            .filter(|name| mod_candidate(base.game, name))
+            .count();
+        let modified = if let Some(r) = &base.reference {
+            current
+                .iter()
+                .filter(|(name, hash)| r.files.get(*name).is_some_and(|old| old != *hash))
+                .count()
+                + r.files
+                    .keys()
+                    .filter(|name| !current.contains_key(*name))
+                    .count()
+        } else {
+            0
+        };
+        Ok(BaseView {
+            base: base_id,
+            ready: base.reference.is_some(),
+            detected,
+            modified,
+            partial: self.state.saved.get(id).is_some_and(|s| s.partial)
+                || base.reference.is_none(),
+            reference: base.reference.as_ref().map(|r| r.root.clone()),
+            game: base.game,
+        })
+    }
+
+    fn add_capture(next: &mut State, image: Captured, root: PathBuf, name: &str) -> String {
+        let mut name = name.to_owned();
+        let base_name = name.clone();
+        let mut count = 2;
+        while next
+            .profiles
+            .iter()
+            .any(|p| p.name.to_lowercase() == name.to_lowercase())
+        {
+            name = format!("{base_name} {count}");
+            count += 1;
+        }
+        let id = Uuid::new_v4().to_string();
+        next.profiles.push(Profile {
+            id: id.clone(),
+            name,
+            entries: vec![],
+            kind: ProfileKind::Saved,
+            base_id: Some(image.base.clone()),
+            folder: Some(root),
+        });
+        next.saved.insert(id.clone(), image);
+        id
+    }
+
+    pub fn capture_current(&mut self, id: &str, name: &str) -> Result<String> {
+        self.ready()?;
+        detect::ensure_closed()?;
+        let name = name.trim();
+        ensure!(
+            !name.is_empty() && name.chars().count() <= 48 && !name.chars().any(char::is_control),
+            "Nom de sauvegarde invalide (48 caractères maximum)."
+        );
+        let base_id = self.base_for_profile(id)?;
+        let image = self.capture_image(&base_id)?;
+        ensure!(
+            !image.files.is_empty() || !image.removed.is_empty(),
+            "Aucune modification détectée à sauvegarder."
+        );
+        let root = self
+            .installation(&self.state.bases[&base_id].installation)?
+            .root
+            .clone();
+        let mut next = self.state.clone();
+        let id = Self::add_capture(&mut next, image, root, name);
+        next.selected = Some(id.clone());
+        self.save(next)?;
+        Ok(id)
+    }
+
+    fn backup_known(&self, path: &Path, expected: &str) -> Result<String> {
+        if self.verified_blob(expected).is_ok() {
+            return Ok(expected.into());
+        }
+        let size = fs::metadata(path)?.len();
+        ensure!(
+            fs2::available_space(&self.data)?.saturating_sub(64 * 1024 * 1024) >= size,
+            "Espace insuffisant pour sauvegarder {}. Aucun fichier du jeu n’a été modifié.",
+            path.display()
+        );
+        let hash = self.store_file(path)?;
+        ensure!(
+            hash == expected,
+            "Un fichier a changé pendant sa sauvegarde : {}",
+            path.display()
+        );
+        Ok(hash)
+    }
+
+    fn reference_blob(&self, reference: &Reference, relative: &str, hash: &str) -> Result<()> {
+        if self.verified_blob(hash).is_ok() {
+            return Ok(());
+        }
+        let path = paths::target(&reference.root, relative)?;
+        ensure!(
+            self.backup_known(&path, hash)? == hash,
+            "La référence a changé : {relative}. Restauration annulée."
+        );
+        Ok(())
+    }
+
+    pub fn preview_configuration(&mut self, id: &str) -> Result<RestorePreview> {
+        self.ready()?;
+        detect::ensure_closed()?;
+        self.base_plan = None;
+        let profile = self
+            .state
+            .profiles
+            .iter()
+            .find(|p| p.id == id)
+            .context("Profil introuvable.")?;
+        let base_id = self.base_for_profile(id)?;
+        let base = self
+            .state
+            .bases
+            .get(&base_id)
+            .context("Profil Vanilla absent.")?;
+        let root = &self.installation(&base.installation)?.root;
+        let captured = if profile.kind == ProfileKind::Base {
+            None
+        } else {
+            Some(
+                self.state
+                    .saved
+                    .get(id)
+                    .context("Aucune configuration sauvegardée pour ce profil.")?,
+            )
+        };
+        let partial = captured.is_some_and(|c| c.partial);
+        let mut desired = if partial {
+            BTreeMap::new()
+        } else {
+            base.reference.as_ref().context("Originaux non disponibles. Choisissez une copie propre de la même version ; une installation déjà moddée n’est jamais enregistrée comme Vanilla.")?.files.clone()
+        };
+        if let Some(image) = captured {
+            for name in &image.removed {
+                desired.remove(name);
+            }
+            desired.extend(image.files.clone());
+        }
+        let current = self.root_files(
+            root,
+            if base.reference.is_none() {
+                Some(base.game)
+            } else {
+                None
+            },
+        )?;
+        let keys: BTreeSet<_> = desired
+            .keys()
+            .chain(current.keys().filter(|name| {
+                mod_candidate(base.game, name)
+                    || (!partial
+                        && base
+                            .reference
+                            .as_ref()
+                            .is_some_and(|r| r.files.contains_key(*name)))
+            }))
+            .cloned()
+            .collect();
+        let mut steps = Vec::new();
+        for relative in keys {
+            let before = current.get(&relative).cloned();
+            let after = desired.get(&relative).cloned();
+            if before == after {
+                continue;
+            }
+            if let Some(hash) = &before {
+                ensure!(
+                    &self.store_file(&paths::target(root, &relative)?)? == hash,
+                    "Un fichier a changé : {relative}"
+                );
+            }
+            if let Some(hash) = &after {
+                if captured.is_some_and(|image| image.files.get(&relative) == Some(hash)) {
+                    self.verified_blob(hash)?;
+                } else {
+                    self.reference_blob(
+                        base.reference.as_ref().context("Référence indisponible.")?,
+                        &relative,
+                        hash,
+                    )?;
+                }
+            }
+            steps.push(Step {
+                destination: Destination {
+                    installation: base.installation.clone(),
+                    relative,
+                },
+                before,
+                after,
+            });
+        }
+        let token = Uuid::new_v4().to_string();
+        let changes = steps
+            .iter()
+            .map(|s| s.destination.relative.clone())
+            .collect();
+        let current = self.capture_image(&base_id)?;
+        self.base_plan = Some(RestorePlan {
+            token: token.clone(),
+            target: id.into(),
+            steps,
+            current,
+        });
+        Ok(RestorePreview {
+            token,
+            changes,
+            partial,
+        })
+    }
+
+    pub fn commit_configuration(&mut self, token: &str) -> Result<()> {
+        self.ready()?;
+        let plan = self
+            .base_plan
+            .take()
+            .filter(|p| p.token == token)
+            .context("L’aperçu a expiré. Recommencez.")?;
+        let mut next = self.state.clone();
+        if !plan.steps.is_empty() {
+            let base = &next.bases[&plan.current.base];
+            let root = self.installation(&base.installation)?.root.clone();
+            Self::add_capture(&mut next, plan.current, root, "Avant restauration");
+        }
+        let changed: BTreeSet<_> = plan
+            .steps
+            .iter()
+            .filter_map(|step| self.resolve(&step.destination).ok())
+            .collect();
+        next.managed.retain(|_, entry| {
+            self.resolve(&entry.destination)
+                .is_ok_and(|path| !changed.iter().any(|p| paths::equivalent(p, &path)))
+        });
+        if next.managed.is_empty() {
+            next.active = None;
+        }
+        next.selected = Some(plan.target);
+        next.undo = plan.steps.clone();
+        self.execute(plan.steps, next)
+    }
+}

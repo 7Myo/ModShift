@@ -48,6 +48,39 @@ impl Engine {
                 self.blob(digest)?;
             }
         }
+        for (id, base) in &self.state.bases {
+            ensure!(
+                self.state
+                    .profiles
+                    .iter()
+                    .any(|p| &p.id == id && p.kind == ProfileKind::Base),
+                "Profil Vanilla incohérent."
+            );
+            self.installation(&base.installation)?;
+            if let Some(reference) = &base.reference {
+                ensure!(
+                    reference.root.is_absolute() && !paths::overlap(&reference.root, &self.data),
+                    "Référence invalide."
+                );
+                for (relative, hash) in &reference.files {
+                    paths::relative(relative)?;
+                    self.blob(hash)?;
+                }
+            }
+        }
+        for image in self.state.saved.values() {
+            ensure!(
+                self.state.bases.contains_key(&image.base),
+                "Sauvegarde sans installation associée."
+            );
+            for (relative, hash) in &image.files {
+                paths::relative(relative)?;
+                self.blob(hash)?;
+            }
+            for relative in &image.removed {
+                paths::relative(relative)?;
+            }
+        }
         Ok(())
     }
 
@@ -86,11 +119,32 @@ impl Engine {
                 id: Uuid::new_v4().to_string(),
                 name: name.into(),
                 entries: vec![],
+                kind: ProfileKind::Destination,
+                base_id: None,
                 folder: None,
             }
         };
+        ensure!(
+            profile.kind != ProfileKind::Base,
+            "Le profil Vanilla est protégé."
+        );
+        if profile.kind == ProfileKind::Saved {
+            ensure!(
+                folder.as_ref().is_none_or(|f| profile
+                    .folder
+                    .as_ref()
+                    .is_some_and(|p| paths::equivalent(f, p))),
+                "Une sauvegarde conserve son dossier d’origine."
+            );
+        }
         if duplicate {
-            profile.id = Uuid::new_v4().to_string();
+            if let Some(image) = next.saved.get(&profile.id).cloned() {
+                let new_id = Uuid::new_v4().to_string();
+                next.saved.insert(new_id.clone(), image);
+                profile.id = new_id;
+            } else {
+                profile.id = Uuid::new_v4().to_string();
+            }
         }
         ensure!(
             !next
@@ -126,7 +180,16 @@ impl Engine {
 
     pub fn delete_profile(&mut self, id: &str) -> Result<()> {
         self.ready()?;
+        ensure!(
+            !self
+                .state
+                .profiles
+                .iter()
+                .any(|p| p.id == id && p.kind == ProfileKind::Base),
+            "Le profil Vanilla est protégé."
+        );
         let mut next = self.state.clone();
+        next.saved.remove(id);
         next.profiles.retain(|p| p.id != id);
         if next.selected.as_deref() == Some(id) {
             next.selected = next.profiles.first().map(|p| p.id.clone());
@@ -152,6 +215,14 @@ impl Engine {
 
     pub fn install_direct(&mut self, id: &str, replace: bool) -> Result<ValueResult> {
         self.ready()?;
+        ensure!(
+            self.state
+                .profiles
+                .iter()
+                .find(|p| p.id == id)
+                .is_some_and(|p| p.kind == ProfileKind::Destination),
+            "Créez un profil de mods pour importer des fichiers."
+        );
         let folder = self.profile_folder(id)?;
         let draft = self
             .draft

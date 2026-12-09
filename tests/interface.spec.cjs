@@ -13,6 +13,18 @@ async function boot(page, empty = false, mode = null) {
         can_undo: false,
         pending: mode === "pending",
       };
+      if (mode?.startsWith("base")) {
+        state.profiles = [
+          {
+            id: "base",
+            name: "FiveM · Vanilla",
+            kind: "base",
+            base_id: "base",
+            folder: "C:\\Games\\FiveM.app",
+          },
+        ];
+        state.selected = "base";
+      }
       window.__TAURI__ = {
         core: {
           invoke: async (command, args = {}) => {
@@ -23,6 +35,34 @@ async function boot(page, empty = false, mode = null) {
               return null;
             }
             const r = args.request;
+            if (r.action === "base_view")
+              return {
+                base: "base",
+                ready: state.referenceReady || mode === "base-ready",
+                detected: 1,
+                modified: 0,
+                partial: !state.referenceReady && mode !== "base-ready",
+                game: "five_m",
+              };
+            if (r.action === "set_base_reference") state.referenceReady = true;
+            if (r.action === "preview_configuration")
+              return {
+                token: "restore-token",
+                changes: ["mods/pack.rpf", "citizen/common/data/effects.dat"],
+                partial: false,
+              };
+            if (r.action === "commit_configuration") state.selected = "base";
+            if (r.action === "capture_current") {
+              state.profiles.push({
+                id: "saved",
+                name: r.name,
+                kind: "saved",
+                base_id: "base",
+                folder: state.profiles[0].folder,
+              });
+              state.selected = "saved";
+              return { id: "saved", state };
+            }
             if (r.action === "recover") state.pending = false;
             if (r.action === "edit_profile" && mode === "profile-error")
               throw new Error("Ce nom existe déjà.");
@@ -237,4 +277,38 @@ test("official GitHub mark opens only the fixed owner profile", async ({
   await expect
     .poll(() => page.evaluate(() => window.openedOfficial))
     .toBe("github");
+});
+
+test("Vanilla is visible but restoration stays blocked without originals", async ({
+  page,
+}) => {
+  await boot(page, false, "base-unknown");
+  await page.locator("#browse").click();
+  await expect(page.locator("#base-status")).toContainText("non vérifiée");
+  await expect(page.locator("#preview-state")).toBeDisabled();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "artifacts/vanilla-unknown.png" });
+  await page.locator("#reference-folder").click();
+  await expect(page.locator("#preview-state")).toBeEnabled();
+  await page.locator("#preview-state").click();
+  await expect(page.locator("#restore-summary")).toContainText("2 fichier");
+  await page.locator("#confirm-state").click();
+  await expect(page.locator("#status")).toContainText(
+    "état précédent sauvegardé",
+  );
+});
+test("logo B is present and the current detected mods can be saved separately", async ({
+  page,
+}) => {
+  await boot(page, false, "base-unknown");
+  await expect(page.locator(".brand img")).toHaveAttribute(
+    "src",
+    "assets/modshift.svg",
+  );
+  await page.locator("#browse").click();
+  await page.locator("#capture-current").click();
+  await expect(page.locator("#active-name")).toHaveText(
+    "Configuration actuelle",
+  );
+  await expect(page.locator("#status")).toHaveText("Configuration sauvegardée");
 });

@@ -61,3 +61,11 @@
 - Versions alignées, vérification des commentaires source, rapports de validation et liens locaux contrôlés.
 - 31 tests moteur locaux et 12 tests d’interface réussis ; compilation de contrôle Windows et audit des dépendances réussis.
 - Publication de l’installateur avec contrôle d’attestation et empreinte SHA-256.
+
+## 0.9.7 — Logo B et états Vanilla
+- Logo B décliné en SVG et icônes Windows/macOS/PNG, intégré en haut à gauche.
+- Profils Vanilla protégés pour les installations reconnues, jamais certifiés depuis un état inconnu.
+- Référence propre versionnée, sauvegardes de configuration, aperçu puis restauration avec sauvegarde préalable.
+- Conservation des réglages, sauvegardes personnelles et caches ; distinction des sauvegardes partielles.
+- 35 tests moteur et 14 tests d’interface réussis, contrôle de compilation Windows et captures renouvelées.
+- Licence MIT existante conservée et explicitée.

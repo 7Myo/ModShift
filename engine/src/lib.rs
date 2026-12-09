@@ -1,3 +1,4 @@
+mod baseline;
 mod catalog;
 mod clean;
 mod desktop;
@@ -62,11 +63,24 @@ pub struct Entry {
     claims: Vec<String>,
 }
 
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum ProfileKind {
+    #[default]
+    Destination,
+    Base,
+    Saved,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Profile {
     pub id: String,
     pub name: String,
     pub entries: Vec<Entry>,
+    #[serde(default)]
+    pub kind: ProfileKind,
+    #[serde(default)]
+    pub base_id: Option<String>,
     #[serde(default)]
     pub folder: Option<PathBuf>,
 }
@@ -84,6 +98,10 @@ pub struct Quarantined {
 struct State {
     #[serde(default)]
     selected: Option<String>,
+    #[serde(default)]
+    bases: BTreeMap<String, baseline::BaseRecord>,
+    #[serde(default)]
+    saved: BTreeMap<String, baseline::Captured>,
     #[serde(default)]
     undo: Vec<transaction::Step>,
     initialized: bool,
@@ -143,6 +161,7 @@ pub struct Engine {
     draft: Option<Draft>,
     direct_approval: Option<Vec<(PathBuf, Option<String>)>>,
     clean: Option<clean::CleanPlan>,
+    base_plan: Option<baseline::RestorePlan>,
 }
 
 impl Engine {
@@ -181,6 +200,7 @@ impl Engine {
             draft: None,
             direct_approval: None,
             clean: None,
+            base_plan: None,
         };
         engine.validate_catalog()?;
         fs::create_dir_all(paths::target(&engine.data, "blobs")?)?;
@@ -335,6 +355,8 @@ impl Engine {
             id: id.clone(),
             name: name.into(),
             entries: Vec::new(),
+            kind: ProfileKind::Destination,
+            base_id: None,
             folder: None,
         });
         self.save(next)?;

@@ -263,13 +263,13 @@ fn item(
     }
 }
 
-struct Scanned {
-    relative: String,
-    path: PathBuf,
-    link: bool,
+pub(crate) struct Scanned {
+    pub(crate) relative: String,
+    pub(crate) path: PathBuf,
+    pub(crate) link: bool,
 }
 
-fn scan(root: &Path) -> Result<BTreeMap<String, Scanned>> {
+pub(crate) fn scan(root: &Path) -> Result<BTreeMap<String, Scanned>> {
     let mut files = BTreeMap::new();
     let mut walker = WalkDir::new(root)
         .min_depth(1)
@@ -333,7 +333,7 @@ fn excluded_tree(path: &str) -> bool {
     )
 }
 
-fn protected(path: &str) -> bool {
+pub(crate) fn protected(path: &str) -> bool {
     let filename = path.rsplit('/').next().unwrap_or(path);
     filename.starts_with("sgta5")
         || filename.starts_with("fivem_set")
@@ -350,7 +350,7 @@ fn protected(path: &str) -> bool {
         )
 }
 
-fn safe_candidate(game: Game, path: &str) -> bool {
+pub(crate) fn safe_candidate(game: Game, path: &str) -> bool {
     let extension = path.rsplit_once('.').map(|(_, ext)| ext).unwrap_or("");
     (game == Game::FiveM
         && (path.starts_with("mods/") || path.starts_with("addons/"))
@@ -361,7 +361,7 @@ fn safe_candidate(game: Game, path: &str) -> bool {
             && matches!(extension, "fx" | "fxh" | "png" | "dds" | "jpg" | "jpeg"))
 }
 
-fn suspicious(game: Game, path: &str) -> bool {
+pub(crate) fn suspicious(game: Game, path: &str) -> bool {
     safe_candidate(game, path)
         || [
             "dxgi.dll",

@@ -11,6 +11,26 @@ use tauri_plugin_opener::OpenerExt;
 #[serde(tag = "action", rename_all = "snake_case")]
 enum Request {
     Snapshot,
+    FolderBase {
+        folder: PathBuf,
+    },
+    BaseView {
+        id: String,
+    },
+    SetBaseReference {
+        id: String,
+        path: PathBuf,
+    },
+    CaptureCurrent {
+        id: String,
+        name: String,
+    },
+    PreviewConfiguration {
+        id: String,
+    },
+    CommitConfiguration {
+        token: String,
+    },
     EditProfile {
         id: Option<String>,
         name: String,
@@ -39,6 +59,20 @@ enum Request {
 fn dispatch(engine: &mut Engine, request: Request) -> anyhow::Result<Value> {
     match request {
         Request::Snapshot => {}
+        Request::FolderBase { folder } => {
+            return Ok(
+                json!({"base":engine.discover_folder_base(&folder)?,"state":engine.snapshot()}),
+            )
+        }
+        Request::BaseView { id } => return Ok(serde_json::to_value(engine.base_view(&id)?)?),
+        Request::SetBaseReference { id, path } => engine.set_base_reference(&id, &path)?,
+        Request::CaptureCurrent { id, name } => {
+            return Ok(json!({"id":engine.capture_current(&id,&name)?,"state":engine.snapshot()}))
+        }
+        Request::PreviewConfiguration { id } => {
+            return Ok(serde_json::to_value(engine.preview_configuration(&id)?)?)
+        }
+        Request::CommitConfiguration { token } => engine.commit_configuration(&token)?,
         Request::EditProfile {
             id,
             name,
@@ -137,7 +171,12 @@ fn main() {
             let path = std::env::var_os("MODSHIFT_TEST_HOME")
                 .map(PathBuf::from)
                 .unwrap_or(path);
-            let store = Engine::open(&path).map_err(|error| format!("{error:#}"));
+            let store = Engine::open(&path)
+                .and_then(|mut engine| {
+                    engine.refresh_base_profiles()?;
+                    Ok(engine)
+                })
+                .map_err(|error| format!("{error:#}"));
             app.manage(Mutex::new(store));
             Ok(())
         })

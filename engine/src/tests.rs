@@ -943,3 +943,117 @@ fn unsupported_installers_are_not_reported_as_successful_installs() -> Result<()
     }
     Ok(())
 }
+
+fn base_fixture(f: &mut Fixture) -> Result<(String, PathBuf)> {
+    fs::write(f.legacy.join("common.rpf"), b"modded before ModShift")?;
+    fs::create_dir_all(f.legacy.join("mods"))?;
+    fs::write(f.legacy.join("mods/pack.rpf"), b"pre-existing pack")?;
+    fs::create_dir_all(f.legacy.join("profiles"))?;
+    fs::write(f.legacy.join("profiles/SGTA50000"), b"savegame")?;
+    fs::write(f.legacy.join("settings.xml"), b"personal settings")?;
+    fs::write(f.legacy.join("notes.txt"), b"unrelated file")?;
+    let reference = f.temp.path().join("clean-reference");
+    fs::create_dir(&reference)?;
+    fs::write(
+        reference.join("GTA5.exe"),
+        fs::read(f.legacy.join("GTA5.exe"))?,
+    )?;
+    fs::write(reference.join("common.rpf"), b"original vanilla")?;
+    fs::write(reference.join("missing.dat"), b"original missing file")?;
+    let base = f.engine.discover_folder_base(&f.legacy)?.unwrap();
+    Ok((base, reference))
+}
+
+#[test]
+fn vanilla_is_never_inferred_from_an_already_modded_installation() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let (base, _) = base_fixture(&mut f)?;
+    let view = f.engine.base_view(&base)?;
+    assert!(!view.ready);
+    assert_eq!(view.detected, 1);
+    assert!(f.engine.preview_configuration(&base).is_err());
+    assert_eq!(
+        fs::read(f.legacy.join("common.rpf"))?,
+        b"modded before ModShift"
+    );
+    let saved = f.engine.capture_current(&base, "Mods détectés")?;
+    assert!(f.engine.state.saved[&saved].partial);
+    assert!(!f.engine.state.saved[&saved]
+        .files
+        .contains_key("common.rpf"));
+    assert!(f.engine.delete_profile(&base).is_err());
+    Ok(())
+}
+
+#[test]
+fn preexisting_configuration_can_be_saved_restored_and_returned_to_vanilla() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let (base, reference) = base_fixture(&mut f)?;
+    f.engine.set_base_reference(&base, &reference)?;
+    let saved = f.engine.capture_current(&base, "Mon pack existant")?;
+    assert!(!f.engine.state.saved[&saved].partial);
+    let plan = f.engine.preview_configuration(&base)?;
+    assert_eq!(plan.changes.len(), 3);
+    f.engine.commit_configuration(&plan.token)?;
+    assert_eq!(fs::read(f.legacy.join("common.rpf"))?, b"original vanilla");
+    assert!(!f.legacy.join("mods/pack.rpf").exists());
+    assert_eq!(
+        fs::read(f.legacy.join("missing.dat"))?,
+        b"original missing file"
+    );
+    assert_eq!(fs::read(f.legacy.join("profiles/SGTA50000"))?, b"savegame");
+    assert_eq!(
+        fs::read(f.legacy.join("settings.xml"))?,
+        b"personal settings"
+    );
+    assert_eq!(fs::read(f.legacy.join("notes.txt"))?, b"unrelated file");
+    drop(f.engine);
+    let mut engine = Engine::open(&f.data)?;
+    let plan = engine.preview_configuration(&saved)?;
+    engine.commit_configuration(&plan.token)?;
+    assert_eq!(
+        fs::read(f.legacy.join("common.rpf"))?,
+        b"modded before ModShift"
+    );
+    assert_eq!(
+        fs::read(f.legacy.join("mods/pack.rpf"))?,
+        b"pre-existing pack"
+    );
+    assert!(!f.legacy.join("missing.dat").exists());
+    engine.undo_direct()?;
+    assert_eq!(fs::read(f.legacy.join("common.rpf"))?, b"original vanilla");
+    Ok(())
+}
+
+#[test]
+fn base_restore_refuses_stale_preview_and_changed_reference_without_writes() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let (base, reference) = base_fixture(&mut f)?;
+    f.engine.set_base_reference(&base, &reference)?;
+    fs::write(reference.join("common.rpf"), b"reference modified")?;
+    assert!(f.engine.preview_configuration(&base).is_err());
+    assert_eq!(
+        fs::read(f.legacy.join("common.rpf"))?,
+        b"modded before ModShift"
+    );
+    fs::write(reference.join("common.rpf"), b"original vanilla")?;
+    let plan = f.engine.preview_configuration(&base)?;
+    fs::write(f.legacy.join("common.rpf"), b"external change")?;
+    assert!(f.engine.commit_configuration(&plan.token).is_err());
+    assert_eq!(fs::read(f.legacy.join("common.rpf"))?, b"external change");
+    assert!(f.engine.state.journal.is_none());
+    assert!(f.legacy.join("mods/pack.rpf").exists());
+    Ok(())
+}
+
+#[test]
+fn base_profiles_are_discovered_idempotently_without_replacing_user_profiles() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let custom = f.engine.create_profile("Mon profil")?;
+    f.engine.refresh_base_profiles()?;
+    assert_eq!(f.engine.state.bases.len(), 3);
+    f.engine.refresh_base_profiles()?;
+    assert_eq!(f.engine.state.bases.len(), 3);
+    assert!(f.engine.state.profiles.iter().any(|p| p.id == custom));
+    Ok(())
+}
