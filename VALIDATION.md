@@ -1,23 +1,23 @@
-# Validation de ModShift 0.9.9
+# Validation de ModShift 1.0.0
 
 Date : 9 décembre 2026. Cloud de développement : Debian 13, Node.js 24 et Rust stable 1.100.1.
 
 ## Contrôles effectués
 
-- 42 tests moteur locaux couvrent les transactions réelles, ZIP, collisions, confirmations périmées, annulation persistante, changement de dossier, anciens catalogues, journal incohérent, sauvegarde manquante et récupération après arrêt d’un processus. Windows ajoute un scénario de fichier verrouillé.
+- 44 tests moteur locaux couvrent les transactions réelles, ZIP, collisions, confirmations périmées, annulation persistante, changement de dossier, anciens catalogues, journal incohérent, sauvegarde manquante et récupération après arrêt d’un processus. Windows ajoute un scénario de fichier verrouillé.
 - Les six tests `matrix_*` exécutent 18 scénarios sur des arborescences FiveM, GTA V Legacy et Enhanced, pour les tracers, bloodfx, armes, sons, graphismes et textures. Voir [le protocole et les résultats](docs/MOD-SCENARIOS-0.9.4.md).
-- 19 tests Playwright couvrent la présentation : création et erreurs de profil, sélection, partage des dimensions, dépôt simulé, conflits, annulation, récupération, texte non interprété en HTML, réduction des animations et bouton GitHub officiel.
+- 20 tests Playwright couvrent la présentation : création et erreurs de profil, sélection, partage des dimensions, dépôt simulé, conflits, annulation, récupération, texte non interprété en HTML, réduction des animations et bouton GitHub officiel.
 - Le contrôle croisé `cargo check -p modshift --target x86_64-pc-windows-gnu --locked` vérifie le shell desktop. Les ressources Windows sont compilées par windres avec GCC comme préprocesseur. Il ne s’agit pas d’une exécution Windows.
-- Les captures d’installation, profils, création, conflit et erreur ont été prises après stabilisation des états et inspectées. Les nouvelles captures du README correspondent à la version 0.9.9, avec des profils de démonstration et un adaptateur IPC exclusivement réservé aux tests.
+- Les captures d’installation, profils, création, conflit et erreur ont été prises après stabilisation des états et inspectées. Les nouvelles captures du README correspondent à la version 1.0.0, avec des profils de démonstration et un adaptateur IPC exclusivement réservé aux tests.
 - La revue et l’audit internes ont corrigé les problèmes décrits dans [REVIEW-0.9.1.md](docs/security/REVIEW-0.9.1.md) et [AUDIT-0.9.2.md](docs/security/AUDIT-0.9.2.md). Les relevés npm/Rust après correction ne signalent pas de vulnérabilité connue. Quatre avertissements de maintenance transitifs restent présents.
-- Les versions 0.9.1 à 0.9.9 font chacune l’objet d’un commit distinct et sont poussées dans main. La CI Windows et la CI d’interface sont déclenchées sur ces commits.
+- Les versions 0.9.1 à 1.0.0 font chacune l’objet d’un commit distinct et sont poussées dans main. La CI Windows et la CI d’interface sont déclenchées sur ces commits.
 - Le contrôle des commentaires porte sur les sources Rust, JavaScript, Python, HTML, CSS, SVG et les workflows, hors dépendances et fichiers générés. Les commentaires source ont été retirés. Les descriptions d’audit, licences et explications restent dans les documents Markdown.
 
 Les tests supplémentaires couvrent Vanilla non inférée, sauvegarde actuelle séparée, changement de version GTA, absence d’héritage entre packs, mise à jour explicite, inventaire et preuves, annulation des aperçus et normalisation Windows. Les captures des détails incluent le thème sombre et un format de 390 × 350.
 
 ## Distribution
 
-Le [workflow Windows](https://github.com/7Myo/ModShift/actions/workflows/windows.yml) exécute les tests moteur puis compile l’application et l’installateur NSIS. La [release 0.9.9](https://github.com/7Myo/ModShift/releases/tag/v0.9.9) reçoit l’installateur du build réussi, après vérification de l’identité du code et de son attestation, ainsi que son empreinte SHA-256.
+Le [workflow Windows](https://github.com/7Myo/ModShift/actions/workflows/windows.yml) exécute les tests moteur puis compile l’application et l’installateur NSIS. La [release 1.0.0](https://github.com/7Myo/ModShift/releases/tag/v1.0.0) reçoit l’installateur du build réussi, après vérification de l’identité du code et de son attestation, ainsi que son empreinte SHA-256.
 
 ## Essais qui restent à faire
 
@@ -33,3 +33,7 @@ Aucune exécution graphique native ni aucun jeu n’a été lancé dans ce cloud
 Les fixtures RPF et arborescences de jeu sont synthétiques. Elles démontrent l’intégrité des opérations disque, pas le rendu en jeu, la validité d’un pack propriétaire ou son autorisation par un serveur.
 
 Aucune signature Authenticode n’est configurée. L’attestation GitHub Actions ne remplace pas cette signature.
+
+## Contrôles supplémentaires 1.0
+
+Refus d’une confirmation après changement de version GTA, annulation conservée lors d’une activation sans changement, boutons cohérents avec la version de sauvegarde, absence de texte de statut au repos. Treize captures de présentation sont accessibles dans la galerie. Aucun essai Windows interactif supplémentaire n’est revendiqué.

@@ -33,6 +33,7 @@ const manage = (value) => {
   $("#install-toggle").setAttribute("aria-hidden", String(!value));
 };
 function status(text, error = false) {
+  $("footer").hidden = !text;
   $("#status").textContent = text;
   document.body.classList.toggle("error", error);
 }
@@ -294,7 +295,7 @@ async function saveProfile() {
   });
   closeForm();
   manage(false);
-  status("Prêt à installer");
+  status("");
   if (pendingSources) {
     const sources = pendingSources;
     pendingSources = null;
@@ -424,7 +425,7 @@ async function finishInstall(id, replace = false) {
   status("Installation terminée");
   timer = setTimeout(() => {
     reset();
-    status("Prêt à installer");
+    status("");
   }, 4500);
 }
 async function install(paths) {
@@ -635,7 +636,7 @@ $("#update-profile").onclick = () => {
   $("#drop-subtitle").textContent =
     "Les nouveaux fichiers compléteront cette configuration.";
   $("#browse").textContent = "Choisir des fichiers";
-  status("Mise à jour explicite du profil");
+  status("");
 };
 $("#save-detected").onclick = () =>
   run(async () => {
@@ -698,9 +699,14 @@ $("#preview-state").onclick = () =>
     restoreToken = result.token;
     $("#restore-preview").hidden = false;
     $("#restore-summary").textContent =
-      result.changes.length +
-      " fichier(s) changeront. L’état actuel sera sauvegardé.";
+      result.changes.length === 0
+        ? "Cette configuration est déjà appliquée."
+        : result.changes.length +
+          " fichiers seront modifiés. L’état actuel sera sauvegardé.";
     $("#restore-files").textContent = result.changes.join("\n");
+    $("#confirm-state").textContent = result.changes.length
+      ? "Appliquer et sauvegarder l’état actuel"
+      : "Utiliser ce profil";
   });
 $("#confirm-state").onclick = () =>
   run(async () => {
@@ -708,7 +714,7 @@ $("#confirm-state").onclick = () =>
     closeForm();
     manage(false);
     reset();
-    status("Configuration restaurée · état précédent sauvegardé");
+    status("Configuration appliquée");
   }, true);
 $("#github").onclick = async () => {
   try {
@@ -735,7 +741,7 @@ $("#cancel-form").onclick = () => {
   if (!state?.profiles.length) {
     manage(false);
     reset();
-    status("Créez votre premier profil");
+    status("");
   }
 };
 $("#choose-folder").onclick = () =>

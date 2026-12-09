@@ -1231,6 +1231,9 @@ fn saved_unknown_snapshot_rejects_a_different_game_version() -> Result<()> {
     let saved = f.engine.capture_installation(&base, "Ma version")?;
     fs::write(f.legacy.join("GTA5.exe"), b"new game version")?;
     assert!(f.engine.preview_configuration(&saved).is_err());
+    let details = serde_json::to_value(f.engine.profile_details(&saved)?)?;
+    assert_eq!(details["can_restore"], false);
+    assert_eq!(details["can_update"], false);
     assert!(f.engine.state.journal.is_none());
     Ok(())
 }
@@ -1248,5 +1251,38 @@ fn windows_manifest_normalization_rejects_ambiguous_names() -> Result<()> {
     ]))?;
     assert_eq!(normalized.len(), 1);
     assert_eq!(normalized["mods/test.ytd"], "a");
+    Ok(())
+}
+
+#[test]
+fn version_change_after_restore_preview_blocks_commit() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let (base, reference) = base_fixture(&mut f)?;
+    f.engine.set_base_reference(&base, &reference)?;
+    let preview = f.engine.preview_configuration(&base)?;
+    fs::write(f.legacy.join("GTA5.exe"), b"new game version")?;
+    assert!(f.engine.commit_configuration(&preview.token).is_err());
+    assert_eq!(
+        fs::read(f.legacy.join("common.rpf"))?,
+        b"modded before ModShift"
+    );
+    assert!(f.engine.state.journal.is_none());
+    Ok(())
+}
+
+#[test]
+fn unchanged_configuration_keeps_undo_and_does_not_create_backup() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let (base, reference) = base_fixture(&mut f)?;
+    f.engine.set_base_reference(&base, &reference)?;
+    let first = f.engine.preview_configuration(&base)?;
+    f.engine.commit_configuration(&first.token)?;
+    let profiles = f.engine.state.profiles.len();
+    let undo = serde_json::to_value(&f.engine.state.undo)?;
+    let second = f.engine.preview_configuration(&base)?;
+    assert!(second.changes.is_empty());
+    f.engine.commit_configuration(&second.token)?;
+    assert_eq!(f.engine.state.profiles.len(), profiles);
+    assert_eq!(serde_json::to_value(&f.engine.state.undo)?, undo);
     Ok(())
 }

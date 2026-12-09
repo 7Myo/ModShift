@@ -85,3 +85,10 @@
 - Boutons et liste de profils simplifiés, détails repliables, thèmes et dimensions compactes vérifiés.
 - Contrôle de version des sauvegardes GTA et normalisation des chemins Windows sans collisions ambiguës.
 - 42 tests moteur locaux et 19 tests d’interface ; Windows ajoute le test de fichier verrouillé.
+
+## 1.0.0 — Stabilisation et présentation
+- Suppression du statut permanent au repos ; espace des panneaux stable entre les notifications.
+- Restauration indisponible pour les sauvegardes GTA d’une autre version, y compris dans les boutons.
+- Confirmation adaptée aux configurations déjà appliquées, sans fausse promesse de sauvegarde.
+- Tests de changement de version après aperçu et de préservation de l’annulation sans changement.
+- 44 tests moteur locaux, 45 sur Windows et 20 tests d’interface ; galerie de treize captures et documentation actualisée.

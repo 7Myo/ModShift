@@ -434,7 +434,7 @@ test("Vanilla is visible but restoration stays blocked without originals", async
   await expect(page.locator("#restore-summary")).toContainText("2 fichier");
   await page.locator("#confirm-state").click();
   await expect(page.locator("#status")).toContainText(
-    "état précédent sauvegardé",
+    "Configuration appliquée",
   );
 });
 test("logo B is present and the current detected mods can be saved separately", async ({
@@ -542,4 +542,11 @@ test("a drop outside update mode creates a new Vanilla-based profile", async ({
   const request = await page.evaluate(() => window.testInstallRequests[0]);
   expect(request.id).toBe("new");
   expect(request.updating).toBe(false);
+});
+
+test("idle interface has no redundant status footer", async ({ page }) => {
+  await boot(page);
+  await expect(page.locator("footer")).toBeHidden();
+  await expect(page.locator("#status")).toBeEmpty();
+  await page.screenshot({ path: "artifacts/idle-clean.png" });
 });

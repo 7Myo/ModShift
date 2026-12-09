@@ -945,3 +945,7 @@ input:focus-visible {
 .mod-entry[open] summary::after {
   transform: rotate(45deg);
 }
+footer[hidden] {
+  display: flex !important;
+  visibility: hidden;
+}

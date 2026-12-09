@@ -1,14 +1,18 @@
-# ModShift 0.9.9
+# ModShift 1.0.0
 
 Une fenêtre. Deux panneaux. Déposez vos fichiers, ModShift les installe dans le dossier du profil choisi.
 
-**[Télécharger ModShift pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v0.9.9/ModShift_0.9.9_x64-setup.exe)** · [Notes de version](https://github.com/7Myo/ModShift/releases/tag/v0.9.9) · [GitHub de 7Myo](https://github.com/7Myo)
+**[Télécharger ModShift pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.0.0/ModShift_1.0.0_x64-setup.exe)** · [Notes de version](https://github.com/7Myo/ModShift/releases/tag/v1.0.0) · [GitHub de 7Myo](https://github.com/7Myo)
 
-![Installation — thème clair](docs/screenshots/v0.9.9/installation-claire.png)
+![Installation — thème clair](docs/screenshots/v1.0.0/light-install.png)
+
+## Aperçus
+
+[Voir les treize captures de la version 1.0](docs/screenshots/v1.0.0/README.md). Elles présentent l’interface avec des données de démonstration ; ce ne sont pas des essais en jeu.
 
 ## Installer l’application
 
-1. Téléchargez `ModShift_0.9.9_x64-setup.exe` depuis la release.
+1. Téléchargez `ModShift_1.0.0_x64-setup.exe` depuis la release.
 2. Ouvrez-le et suivez l’assistant, puis lancez ModShift depuis le menu Démarrer.
 3. Choisissez un nom de profil et son dossier de destination.
 
@@ -24,7 +28,7 @@ La création de profil propose cette sauvegarde lorsqu’un dossier de jeu est r
 
 Le logo B est intégré dans la fenêtre, l’exécutable et l’installateur. ModShift est open source sous **[licence MIT](LICENSE)** ; cette licence ne couvre pas les fichiers propriétaires des jeux.
 
-![Vanilla non vérifiée](docs/screenshots/v0.9.9/vanilla.png)
+![Vanilla non vérifiée](docs/screenshots/v1.0.0/vanilla-unknown.png)
 
 ## Créer un profil
 
@@ -32,7 +36,7 @@ Pour un jeu reconnu, un nouveau profil part de **Vanilla**, jamais du pack déj�
 
 Cliquez sur **Choisir un dossier**, donnez-lui un nom puis cliquez sur **Créer le profil**. Le nom du jeu est proposé lorsque le dossier s’y prête. Vous pouvez aussi déposer un dossier dans le panneau des profils pour le créer directement.
 
-![Création d’un profil](docs/screenshots/v0.9.9/creation-profil.png)
+![Création d’un profil](docs/screenshots/v1.0.0/create-profile.png)
 
 ## Installer des fichiers
 
@@ -52,13 +56,13 @@ Pour compléter un pack existant, ouvrez son profil puis cliquez sur **Mettre à
 
 L’inventaire indique les fichiers ajoutés, modifiés ou retirés, leur chemin complet, leur format et les ressources déclarées. Une recherche filtre les listes longues. Les rôles comme tracer ou remplacement d’arme restent marqués **probables** lorsqu’ils reposent sur des indices ; un nom d’archive seul ne suffit pas à identifier son effet.
 
-![Fichiers du profil](docs/screenshots/v0.9.9/inventaire.png)
+![Fichiers du profil](docs/screenshots/v1.0.0/profile-inventory.png)
 
-![Chemins et origine de l’identification](docs/screenshots/v0.9.9/details.png)
+![Chemins et origine de l’identification](docs/screenshots/v1.0.0/profile-file-details.png)
 
 Le clic droit ou le bouton **···** propose les actions adaptées : renommer, ouvrir le dossier, dupliquer ou supprimer. Le dossier d’un profil ordinaire peut être modifié ; celui d’une configuration liée à Vanilla reste fixe pour préserver ses sauvegardes. **Supprimer un profil ne supprime jamais les fichiers de son dossier.**
 
-![Gestion des profils — thème sombre](docs/screenshots/v0.9.9/profils-sombres.png)
+![Gestion des profils — thème sombre](docs/screenshots/v1.0.0/dark-profiles.png)
 
 Le bouton avec le logo officiel GitHub, en haut à droite, ouvre [le profil de 7Myo](https://github.com/7Myo) dans votre navigateur.
 
@@ -77,6 +81,12 @@ Tracers, bloodfx, remplacements d’armes, soundpacks, packs graphiques et textu
 
 **18 scénarios synthétiques**, répartis sur des arborescences FiveM, GTA V Legacy et Enhanced, vérifient de vraies copies et restaurations. Ils utilisent des fichiers fabriqués pour les tests, pas les fichiers propriétaires du jeu. [Voir les résultats et leurs limites](docs/MOD-SCENARIOS-0.9.4.md).
 
+## Fiabilité de la version 1.0
+
+L’interface ne montre aucun message permanent « Prêt à installer ». Les erreurs restent visibles. Une configuration déjà appliquée est reconnue avant confirmation et ne crée pas de sauvegarde supplémentaire ; le point d’annulation précédent reste disponible. Les changements de version GTA sont contrôlés dans les commandes et avant toute restauration confirmée.
+
+La validation automatisée couvre 44 tests moteur locaux, 45 sur Windows et 20 tests d’interface. L’installateur est compilé et attesté sur GitHub Actions. Ces contrôles ne remplacent pas les essais interactifs Windows ou les essais avec de vrais jeux, qui restent à réaliser.
+
 ## Données, sécurité et anciennes versions
 
 Les profils et les sauvegardes restent sur votre ordinateur dans le dossier local `org.modshift.desktop` (`%LOCALAPPDATA%/org.modshift.desktop` sous Windows). Aucun compte ni serveur n’est nécessaire.
@@ -92,7 +102,7 @@ La revue de sécurité puis l’audit ont corrigé neuf avis RustSec par mise à
 L’exécutable n’est pas signé Authenticode. Les essais interactifs Windows et les essais en jeu restent à réaliser ; les builds et les tests automatisés sont détaillés dans [VALIDATION.md](VALIDATION.md). Le fichier `SHA256SUMS.txt` joint à la release permet de vérifier le téléchargement avec PowerShell :
 
 ```powershell
-Get-FileHash .\ModShift_0.9.9_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\ModShift_1.0.0_x64-setup.exe -Algorithm SHA256
 ```
 
 ## Développer et vérifier
