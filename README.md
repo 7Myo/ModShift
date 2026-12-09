@@ -18,7 +18,7 @@ Une fenêtre, deux panneaux. Créez des packs de fichiers, puis appliquez-les à
 
 Créer ou modifier un profil **ne modifie pas les fichiers du jeu**. Les sources sont sauvegardées localement : vous pouvez les déplacer après la création. **Modifier** permet de retirer ou ajouter des fichiers et de changer le nom avant d’enregistrer. **Supprimer** enlève le profil sans effacer les fichiers installés ni les sauvegardes de restauration.
 
-Aucun dossier de mods n’est demandé pour créer un profil. Le jeu est détecté séparément ; **Localiser le jeu** permet de fournir son installation si elle est introuvable. Ce n’est pas le dossier de vos fichiers sources.
+Aucun dossier de mods n’est demandé pour créer un profil. Le jeu est détecté séparément ; **Localiser le jeu** permet de fournir son installation si elle est introuvable. Ce n’est pas le dossier de vos fichiers sources. Le bouton reste disponible même si un autre jeu est déjà détecté ; l’installation que vous localisez est sélectionnée lorsqu’elle est compatible avec les fichiers.
 
 ## Sauvegarder et revenir en arrière
 
@@ -52,7 +52,7 @@ Profils et sauvegardes persistent dans `%LOCALAPPDATA%/org.modshift.desktop`. Il
 
 Les limites d’import sont de 100 sources, 6 000 fichiers, 4 Gio au total et 2 Gio par fichier. Les chemins, archives, liens et empreintes sont contrôlés. Les sauvegardes ne sont pas purgées automatiquement.
 
-52 tests moteur locaux et 24 tests d’interface couvrent le parcours actuel ; Windows ajoute le test de fichier verrouillé. Les anciens scénarios de sécurité et de restauration restent dans la suite moteur. Les tests utilisent des fichiers synthétiques sur disque, pas les fichiers propriétaires des jeux. Les captures utilisent l’interface locale avec un adaptateur IPC de test. [Validation et limites](VALIDATION.md).
+52 tests moteur locaux et 25 tests d’interface couvrent le parcours actuel ; Windows ajoute le test de fichier verrouillé. Les anciens scénarios de sécurité et de restauration restent dans la suite moteur. Les tests utilisent des fichiers synthétiques sur disque, pas les fichiers propriétaires des jeux. Les captures utilisent l’interface locale avec un adaptateur IPC de test. [Validation et limites](VALIDATION.md).
 
 ## Développement
 

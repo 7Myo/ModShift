@@ -64,6 +64,20 @@ async function boot(page, mode = "normal") {
             }
             const r = args.request;
             window.requests.push(r);
+            if (r.action === "folder_base") {
+              state.installations.push({
+                id: "game2",
+                game: "legacy",
+                root: "C:\\Games\\GTA V",
+              });
+              state.profiles.push({
+                id: "base2",
+                kind: "base",
+                folder: "C:\\Games\\GTA V",
+                name: "GTA V · Vanilla",
+              });
+              return { base: "base2", state };
+            }
             if (r.action === "profile_details")
               return {
                 files: [file("tracers.rpf"), file("weapons.rpf")],
@@ -75,7 +89,10 @@ async function boot(page, mode = "normal") {
                 candidates: r.sources.map((s, i) => ({
                   name: s.split(/[\\/]/).pop(),
                   bytes: 100,
-                  rule: { game: "five_m", kind: "Textures FiveM" },
+                  rule: {
+                    game: mode === "locate" ? null : "five_m",
+                    kind: mode === "locate" ? "Archive RPF" : "Textures FiveM",
+                  },
                 })),
               };
             if (r.action === "package_sources")
@@ -615,4 +632,18 @@ test("small creation errors use a dedicated page and preserve draft on return", 
   await page.locator("#tools-back").click();
   await expect(page.locator("#profile-name")).toHaveValue("Mon profil");
   await assertNoScroll(page);
+});
+
+test("another game can be located even when FiveM is already detected", async ({
+  page,
+}) => {
+  await boot(page, "locate");
+  await newFiles(page);
+  await page.locator("#continue-files").click();
+  await page.locator("#locate-game").click();
+  await expect(page.locator("#target-game")).toHaveValue("game2");
+  await page.setViewportSize({ width: 390, height: 350 });
+  await assertNoScroll(page);
+  await expect(page.locator("#continue-target")).toBeInViewport();
+  await page.screenshot({ path: "artifacts/locate-game.png" });
 });

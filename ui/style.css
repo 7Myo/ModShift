@@ -1458,3 +1458,18 @@ button.danger,
 :root.applying-palette button {
   transition-property: transform, box-shadow, filter;
 }
+.target-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.target-row select {
+  flex: 1;
+  min-width: 0;
+}
+.target-row #locate-game {
+  flex-shrink: 0;
+  font-size: 11px;
+  padding: 7px;
+}

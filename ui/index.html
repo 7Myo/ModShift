@@ -97,11 +97,17 @@
             </div>
           </div>
           <div id="target-step" hidden>
-            <label class="target-label" for="target-game">Installer dans</label
-            ><select id="target-game" aria-label="Jeu de destination"></select
-            ><button id="locate-game" class="quiet" hidden>
-              Localiser le jeu
-            </button>
+            <label class="target-label" for="target-game">Installer dans</label>
+            <div class="target-row">
+              <select id="target-game" aria-label="Jeu de destination"></select
+              ><button
+                id="locate-game"
+                class="quiet"
+                title="Localiser une autre installation"
+              >
+                Localiser
+              </button>
+            </div>
             <div id="backup-offer">
               <button id="show-backup" class="quiet">
                 Sauvegarder la configuration actuelle

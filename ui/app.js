@@ -515,7 +515,7 @@ function renderTargets(preferred) {
     : choices.length === 1
       ? choices[0].id
       : "";
-  $("#locate-game").hidden = choices.length > 0;
+  $("#locate-game").hidden = false;
   backupOffer();
 }
 function backupOffer() {
@@ -726,7 +726,11 @@ $("#locate-game").onclick = () =>
       throw new Error(
         "Choisissez l’installation de FiveM ou GTA V, pas le dossier de vos mods.",
       );
-    renderTargets();
+    const base = state.profiles.find((p) => p.id === result.base);
+    const target = targets().find(
+      (t) => t.root.toLowerCase() === base?.folder?.toLowerCase(),
+    );
+    renderTargets(target?.id);
   });
 async function backToList() {
   await api("cancel_import");
