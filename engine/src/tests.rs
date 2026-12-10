@@ -1543,3 +1543,182 @@ fn root_wrapper_graphics_paths_preserve_citizen_and_refuse_executables() -> Resu
     assert!(f.engine.save_package(None, "Unsafe", "").is_err());
     Ok(())
 }
+
+fn test_layer_png(f: &mut Fixture) -> Result<PathBuf> {
+    let path = f.temp.path().join("Layer.png");
+    let mut encoder = png::Encoder::new(File::create(&path)?, 2, 2);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header()?.write_image_data(&[255; 16])?;
+    f.engine.preview_import(std::slice::from_ref(&path))?;
+    Ok(path)
+}
+
+#[test]
+fn automatic_reshade_is_staged_persistent_editable_and_reversible() -> Result<()> {
+    let mut f = Fixture::new()?;
+    test_layer_png(&mut f)?;
+    assert_eq!(f.engine.recognize_import("")?["ready"], true);
+    let id = f.engine.save_package(None, "Layer", "")?;
+    assert!(!f.fivem.join("plugins/dxgi.dll").exists());
+    apply_client_package(&mut f, &id)?;
+    assert_eq!(
+        fs::read(f.fivem.join("plugins/dxgi.dll"))?,
+        include_bytes!("../assets/reshade/ReShade64.bin")
+    );
+    let sources = f.engine.package_sources(&id)?;
+    f.engine.preview_import(&sources)?;
+    f.engine.save_package(Some(&id), "Layer edited", "")?;
+    apply_client_package(&mut f, &id)?;
+    assert!(f.fivem.join("plugins/dxgi.dll").is_file());
+    drop(f.engine);
+    let mut engine = Engine::open(&f.data)?;
+    let preview = engine.preview_package(&id)?;
+    engine.apply_package(preview["token"].as_str().unwrap())?;
+    engine.undo_direct()?;
+    Ok(())
+}
+
+#[test]
+fn automatic_reshade_undo_removes_runtime_and_switch_preserves_originals() -> Result<()> {
+    let mut f = Fixture::new()?;
+    test_layer_png(&mut f)?;
+    let id = f.engine.save_package(None, "Layer", "")?;
+    apply_client_package(&mut f, &id)?;
+    f.engine.undo_direct()?;
+    for name in [
+        "plugins/dxgi.dll",
+        "plugins/ReShade.ini",
+        "plugins/ReShadePreset.ini",
+        "plugins/reshade-shaders/Textures/Layer.png",
+        "plugins/reshade-shaders/Shaders/Layer.fx",
+    ] {
+        assert!(!f.fivem.join(name).exists(), "{name}");
+    }
+    Ok(())
+}
+
+#[test]
+fn automatic_reshade_refuses_foreign_partial_installation_and_invalid_png() -> Result<()> {
+    let mut f = Fixture::new()?;
+    test_layer_png(&mut f)?;
+    fs::create_dir_all(f.fivem.join("plugins"))?;
+    fs::write(f.fivem.join("plugins/dxgi.dll"), b"foreign plugin")?;
+    assert_eq!(f.engine.recognize_import("")?["ready"], false);
+    assert!(f.engine.save_package(None, "Blocked", "").is_err());
+    assert_eq!(
+        fs::read(f.fivem.join("plugins/dxgi.dll"))?,
+        b"foreign plugin"
+    );
+    fs::remove_file(f.fivem.join("plugins/dxgi.dll"))?;
+    fs::write(f.temp.path().join("Layer.png"), b"not a PNG")?;
+    f.engine
+        .preview_import(&[f.temp.path().join("Layer.png")])?;
+    assert!(f.engine.save_package(None, "Invalid", "").is_err());
+    assert!(!f.fivem.join("plugins/dxgi.dll").exists());
+    Ok(())
+}
+
+#[test]
+fn existing_reshade_gets_missing_layer_without_replacing_runtime_or_settings() -> Result<()> {
+    let mut f = Fixture::new()?;
+    fs::create_dir_all(f.fivem.join("plugins"))?;
+    fs::write(f.fivem.join("plugins/dxgi.dll"), b"MZ existing runtime")?;
+    fs::write(
+        f.fivem.join("plugins/ReShade.ini"),
+        b"[GENERAL]\nPresetPath=custom.ini\n",
+    )?;
+    fs::write(
+        f.fivem.join("plugins/custom.ini"),
+        b"Techniques=Existing@Existing.fx\n",
+    )?;
+    test_layer_png(&mut f)?;
+    let id = f.engine.save_package(None, "Layer", "")?;
+    apply_client_package(&mut f, &id)?;
+    assert!(f
+        .fivem
+        .join("plugins/reshade-shaders/Shaders/Layer.fx")
+        .is_file());
+    assert_eq!(
+        fs::read(f.fivem.join("plugins/dxgi.dll"))?,
+        b"MZ existing runtime"
+    );
+    f.engine.undo_direct()?;
+    assert_eq!(
+        fs::read(f.fivem.join("plugins/custom.ini"))?,
+        b"Techniques=Existing@Existing.fx\n"
+    );
+    assert!(!f
+        .fivem
+        .join("plugins/reshade-shaders/Shaders/Layer.fx")
+        .exists());
+    Ok(())
+}
+
+#[test]
+fn automatic_reshade_blocks_known_incompatible_gpu_mode_and_changed_dependency() -> Result<()> {
+    let mut f = Fixture::new()?;
+    test_layer_png(&mut f)?;
+    fs::write(
+        f.fivem.join("CitizenFX.ini"),
+        b"[Game]\nnui_useInProcessGpu = true\n",
+    )?;
+    assert!(f.engine.save_package(None, "Blocked", "").is_err());
+    fs::write(f.fivem.join("CitizenFX.ini"), b"[Game]\n")?;
+    let id = f.engine.save_package(None, "Layer", "")?;
+    apply_client_package(&mut f, &id)?;
+    fs::write(f.fivem.join("plugins/dxgi.dll"), b"external change")?;
+    test_layer_png(&mut f)?;
+    assert!(f.engine.save_package(Some(&id), "Layer", "").is_err());
+    assert!(f.engine.undo_direct().is_err());
+    assert_eq!(
+        fs::read(f.fivem.join("plugins/dxgi.dll"))?,
+        b"external change"
+    );
+    Ok(())
+}
+
+#[test]
+fn switching_layer_to_citizen_removes_runtime_and_undo_restores_layer() -> Result<()> {
+    let mut f = Fixture::new()?;
+    test_layer_png(&mut f)?;
+    let layer = f.engine.save_package(None, "Layer", "")?;
+    apply_client_package(&mut f, &layer)?;
+    let blood = f.temp.path().join("bloodfx.dat");
+    fs::write(&blood, b"effects")?;
+    f.engine.preview_import(&[blood])?;
+    let id = f.engine.save_package(None, "Blood", "")?;
+    apply_client_package(&mut f, &id)?;
+    assert!(!f.fivem.join("plugins/dxgi.dll").exists());
+    assert!(f
+        .fivem
+        .join("citizen/common/data/effects/bloodfx.dat")
+        .exists());
+    f.engine.undo_direct()?;
+    assert!(f.fivem.join("plugins/dxgi.dll").exists());
+    assert!(!f
+        .fivem
+        .join("citizen/common/data/effects/bloodfx.dat")
+        .exists());
+    Ok(())
+}
+
+#[test]
+fn multiple_layers_collide_before_writes_and_unknown_layer_is_preserved() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let png = test_layer_png(&mut f)?;
+    let second = f.temp.path().join("crosshair.png");
+    fs::copy(&png, &second)?;
+    f.engine.preview_import(&[png.clone(), second])?;
+    assert!(f.engine.save_package(None, "Conflict", "").is_err());
+    assert!(!f.fivem.join("plugins/dxgi.dll").exists());
+    fs::create_dir_all(f.fivem.join("plugins/reshade-shaders/Shaders"))?;
+    fs::write(f.fivem.join("plugins/dxgi.dll"), b"MZ existing runtime")?;
+    fs::write(f.fivem.join("plugins/ReShade.ini"), b"[GENERAL]\n")?;
+    let shader = f.fivem.join("plugins/reshade-shaders/Shaders/Layer.fx");
+    fs::write(&shader, b"custom incompatible shader")?;
+    f.engine.preview_import(&[png])?;
+    assert!(f.engine.save_package(None, "Unsupported", "").is_err());
+    assert_eq!(fs::read(shader)?, b"custom incompatible shader");
+    Ok(())
+}
