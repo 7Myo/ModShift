@@ -1,5 +1,8 @@
 # Historique
 
+## 1.3.1 — Icône de l’installateur
+- Logo ModShift explicitement intégré au fichier EXE de l’installateur NSIS.
+
 ## 0.8.0 — Refonte des surfaces
 - Remplacement complet du tableau de bord par deux panneaux à dimensions animées.
 - Thèmes système, contraste sobre, réduction des animations et de la transparence.

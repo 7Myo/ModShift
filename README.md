@@ -1,8 +1,8 @@
-# ModShift 1.3.0
+# ModShift 1.3.1
 
 Une fenêtre, deux panneaux. Créez des packs de fichiers, puis appliquez-les à votre jeu.
 
-**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.3.0/ModShift_1.3.0_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.3.0) · [GitHub de 7Myo](https://github.com/7Myo)
+**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.3.1/ModShift_1.3.1_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.3.1) · [GitHub de 7Myo](https://github.com/7Myo)
 
 ![Profils](docs/screenshots/v1.3.0/dark-details.png)
 
@@ -105,3 +105,5 @@ La reconnaissance combine l’arborescence du pack, les formats analysés, les f
 Le nom, les indices de transparence et le décodage du PNG contribuent à reconnaître un calque. Les chemins ReShade relatifs ou absolus restent bornés à l’installation ; les destinations externes ne sont pas écrasées. Les conflits et les installations ambiguës bloquent l’application plutôt que de choisir au hasard. Fermez le jeu avant d’appliquer.
 
 **ReShade absent n’est pas installé automatiquement dans cette version.** L’application indique le composant ou le shader manquant et propose sa page officielle. Les sources de FiveM contiennent des restrictions sur certaines versions ; aucun acquittement ni contournement n’est ajouté. L’accès au téléchargement officiel a répondu HTTP 403 dans le cloud. Les formats Layer personnalisés, l’installation du runtime absent et la modification interne des RPF avec OpenIV restent à intégrer et à tester séparément. [Recherche et limites](docs/COMPATIBILITY-1.3.0.md).
+
+La version 1.3.1 utilise le logo ModShift pour l’icône du programme d’installation Windows.
