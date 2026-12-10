@@ -1,0 +1,10 @@
+{
+  "version": "4.9.1",
+  "source": "https://reshade.me/downloads/ReShade_Setup_4.9.1.exe",
+  "setup_sha256": "b156f30c7add9bd8f9b82b94b96a70a4908ae5d7fe2f79243353ffad97afeca8",
+  "entry": "ReShade64.dll",
+  "sha256": "7520cb9170fca0f01f643c5fe5661f39421ea8d120a1e8fd2e8a387db6e7d3cc",
+  "architecture": "PE AMD64",
+  "license": "BSD-3-Clause",
+  "note": "Official setup ZIP payload extracted without executing setup. Layer.fx authored for ModShift; no third party shader dependencies."
+}

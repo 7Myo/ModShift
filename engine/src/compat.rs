@@ -1,6 +1,7 @@
 use crate::import::Candidate;
 use crate::*;
 use serde_json::{json, Value};
+use sha2::Digest;
 
 pub(crate) fn documentation(name: &str) -> bool {
     matches!(
@@ -354,75 +355,6 @@ impl Engine {
         bail!("{} : destination non déterminable ({}). Les ressources internes d’un RPF nécessitent un conteneur préparé, pas une copie à sa racine.",name,file.rule.kind)
     }
     fn layer_route(&self, file: &Candidate, preferred: &str) -> Result<Route> {
-        let mut contexts = Vec::new();
-        for i in &self.state.installations {
-            if !i.root.is_dir() {
-                continue;
-            }
-            for base in ["plugins", ""] {
-                let config = if base.is_empty() {
-                    "ReShade.ini".into()
-                } else {
-                    format!("{base}/ReShade.ini")
-                };
-                let dll = if base.is_empty() {
-                    "dxgi.dll".into()
-                } else {
-                    format!("{base}/dxgi.dll")
-                };
-                if paths::target(&i.root, &config)?.is_file()
-                    && paths::target(&i.root, &dll)?.is_file()
-                    && fs::metadata(paths::target(&i.root, &dll)?)?.len() <= 64 * 1024 * 1024
-                    && fs::read(paths::target(&i.root, &dll)?)?.starts_with(b"MZ")
-                {
-                    contexts.push((i, base.to_owned(), config));
-                    break;
-                }
-            }
-        }
-        ensure!(!contexts.is_empty(),"ReShade non détecté. Installez une version compatible et son effet Layer ; ModShift ne forcera pas une DLL bloquée par FiveM.");
-        let id =
-            self.pick_installation(contexts.iter().map(|(i, _, _)| *i).collect(), preferred)?;
-        let (i, base, config_rel) = contexts.into_iter().find(|(i, _, _)| i.id == id).unwrap();
-        let config = self.original_text(&i.root, &config_rel)?;
-        let default_shaders = ".\\reshade-shaders\\Shaders\\**";
-        let default_textures = ".\\reshade-shaders\\Textures\\**";
-        let shaders =
-            get(&config, "GENERAL", "EffectSearchPaths").unwrap_or(default_shaders.into());
-        let textures =
-            get(&config, "GENERAL", "TextureSearchPaths").unwrap_or(default_textures.into());
-        let mut shader = None;
-        for raw in shaders.split(',') {
-            let dir = config_relative(&i.root, &base, raw)?;
-            let path = paths::target(&i.root, &dir)?;
-            if !path.is_dir() {
-                continue;
-            }
-            for entry in walkdir::WalkDir::new(&path)
-                .max_depth(5)
-                .follow_links(false)
-                .into_iter()
-                .take(2001)
-            {
-                let entry = entry?;
-                if entry
-                    .file_name()
-                    .to_string_lossy()
-                    .eq_ignore_ascii_case("Layer.fx")
-                {
-                    paths::root(entry.path())?;
-                    let source = read(entry.path())?;
-                    if source.contains("LAYER_SOURCE")
-                        && source.contains("Layer.png")
-                        && source.contains("technique Layer")
-                    {
-                        shader = Some(());
-                        break;
-                    }
-                }
-            }
-        }
-        ensure!(shader.is_some(),"ReShade est présent, mais aucun Layer.fx compatible (SweetFX Layer.png) n’est installé dans ses chemins configurés.");
         let reader = png::Decoder::new(std::io::BufReader::new(File::open(&file.path)?));
         let mut decoder = reader;
         decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -457,6 +389,138 @@ impl Engine {
             0
         };
         ensure!(named || transparent*5 >= frame.width as usize*frame.height as usize*4,"Cette image ne présente pas les indices d’un calque/crosshair. Son emplacement ne peut pas être déduit de l’extension PNG seule.");
+        let mut contexts = Vec::new();
+        for i in &self.state.installations {
+            if !i.root.is_dir() {
+                continue;
+            }
+            for base in ["plugins", ""] {
+                let config = if base.is_empty() {
+                    "ReShade.ini".into()
+                } else {
+                    format!("{base}/ReShade.ini")
+                };
+                let dll = if base.is_empty() {
+                    "dxgi.dll".into()
+                } else {
+                    format!("{base}/dxgi.dll")
+                };
+                if paths::target(&i.root, &config)?.is_file()
+                    && paths::target(&i.root, &dll)?.is_file()
+                    && fs::metadata(paths::target(&i.root, &dll)?)?.len() <= 64 * 1024 * 1024
+                    && fs::read(paths::target(&i.root, &dll)?)?.starts_with(b"MZ")
+                {
+                    contexts.push((i, base.to_owned(), config));
+                    break;
+                }
+            }
+        }
+        if contexts.is_empty() {
+            return self.bootstrap_layer(preferred);
+        }
+        let id =
+            self.pick_installation(contexts.iter().map(|(i, _, _)| *i).collect(), preferred)?;
+        let (i, base, config_rel) = contexts.into_iter().find(|(i, _, _)| i.id == id).unwrap();
+        let managed_runtime = Destination {
+            installation: id.clone(),
+            relative: format!("{base}/dxgi.dll"),
+        };
+        if self
+            .state
+            .managed
+            .get(&managed_runtime.key())
+            .is_some_and(|m| {
+                m.original.is_none()
+                    && Some(m.current.as_str())
+                        == Some("7520cb9170fca0f01f643c5fe5661f39421ea8d120a1e8fd2e8a387db6e7d3cc")
+            })
+        {
+            return self.bootstrap_layer(&id);
+        }
+        let config = self.original_text(&i.root, &config_rel)?;
+        let default_shaders = ".\\reshade-shaders\\Shaders\\**";
+        let default_textures = ".\\reshade-shaders\\Textures\\**";
+        let shaders =
+            get(&config, "GENERAL", "EffectSearchPaths").unwrap_or(default_shaders.into());
+        let textures =
+            get(&config, "GENERAL", "TextureSearchPaths").unwrap_or(default_textures.into());
+        let mut shader = None;
+        let mut unknown_layer = false;
+        for raw in shaders.split(',') {
+            let dir = config_relative(&i.root, &base, raw)?;
+            let path = paths::target(&i.root, &dir)?;
+            if !path.is_dir() {
+                continue;
+            }
+            for entry in walkdir::WalkDir::new(&path)
+                .max_depth(5)
+                .follow_links(false)
+                .into_iter()
+                .take(2001)
+            {
+                let entry = entry?;
+                if entry
+                    .file_name()
+                    .to_string_lossy()
+                    .eq_ignore_ascii_case("Layer.fx")
+                {
+                    paths::root(entry.path())?;
+                    let source = read(entry.path())?;
+                    unknown_layer = true;
+                    if source.contains("LAYER_SOURCE")
+                        && source.contains("Layer.png")
+                        && source.contains("technique Layer")
+                    {
+                        shader = Some(
+                            entry
+                                .path()
+                                .strip_prefix(&i.root)?
+                                .to_string_lossy()
+                                .replace('\\', "/"),
+                        );
+                        break;
+                    }
+                }
+            }
+        }
+        let mut extra = Vec::new();
+        if let Some(relative) = &shader {
+            let dest = Destination {
+                installation: id.clone(),
+                relative: relative.clone(),
+            };
+            if let Some(m) = self
+                .state
+                .managed
+                .get(&dest.key())
+                .filter(|m| m.original.is_none())
+            {
+                ensure!(
+                    paths::hash(&self.resolve(&dest)?)?.as_deref() == Some(m.current.as_str()),
+                    "Shader modifié depuis son installation."
+                );
+                extra.push((relative.clone(), fs::read(self.verified_blob(&m.current)?)?));
+            }
+        }
+
+        if shader.is_none() {
+            ensure!(
+                !unknown_layer,
+                "Un Layer.fx non reconnu existe déjà. Il ne sera pas remplacé automatiquement."
+            );
+            let dir = config_relative(
+                &i.root,
+                &base,
+                shaders
+                    .split(',')
+                    .next()
+                    .context("Chemin de shaders absent.")?,
+            )?;
+            extra.push((
+                format!("{dir}/Layer.fx"),
+                include_bytes!("../assets/reshade/Layer.fx").to_vec(),
+            ));
+        }
         let texture_dir = config_relative(
             &i.root,
             &base,
@@ -508,7 +572,79 @@ impl Engine {
         Ok(Route {
             installation: id,
             relative,
-            extra: vec![(preset_relative, preset.into_bytes())],
+            extra: {
+                extra.push((preset_relative, preset.into_bytes()));
+                extra
+            },
+        })
+    }
+    fn bootstrap_layer(&self, preferred: &str) -> Result<Route> {
+        let id = self.pick_installation(
+            self.state
+                .installations
+                .iter()
+                .filter(|i| i.game == Game::FiveM)
+                .collect(),
+            preferred,
+        )?;
+        let i = self.installation(&id)?;
+        detect::supports_client_mods(i)?;
+        let ini = read(&paths::target(&i.root, "CitizenFX.ini")?)?.replace([' ', '\t'], "");
+        ensure!(
+            !ini.to_lowercase().contains("nui_useinprocessgpu=true")
+                && !ini.to_lowercase().contains("nui_useinprocessgpu=1"),
+            "ReShade 4.9.1 ne prend pas en charge le GPU NUI en processus."
+        );
+        let runtime = include_bytes!("../assets/reshade/ReShade64.bin").to_vec();
+        ensure!(
+            format!("{:x}", sha2::Sha256::digest(&runtime))
+                == "7520cb9170fca0f01f643c5fe5661f39421ea8d120a1e8fd2e8a387db6e7d3cc",
+            "Composant ReShade invalide."
+        );
+        for name in [
+            "dxgi.dll",
+            "d3d11.dll",
+            "d3d9.dll",
+            "ReShade.ini",
+            "plugins/d3d11.dll",
+            "plugins/d3d9.dll",
+            "opengl32.dll",
+            "plugins/opengl32.dll",
+        ] {
+            ensure!(!paths::target(&i.root, name)?.exists(), "Configuration graphique existante : {name}. Installation automatique suspendue pour la préserver.");
+        }
+        let extras = vec![
+            ("plugins/dxgi.dll", runtime),
+            ("plugins/ReShade.ini", b"[GENERAL]\nEffectSearchPaths=.\\reshade-shaders\\Shaders\\**\nTextureSearchPaths=.\\reshade-shaders\\Textures\\**\nPresetPath=ReShadePreset.ini\n".to_vec()),
+            ("plugins/reshade-shaders/Shaders/Layer.fx", include_bytes!("../assets/reshade/Layer.fx").to_vec()),
+            ("plugins/ReShadePreset.ini", b"Techniques=Layer@Layer.fx\n".to_vec()),
+            ("plugins/ModShift-ReShade-LICENSE.txt", include_bytes!("../assets/reshade/LICENSE.md").to_vec()),
+        ];
+        for (relative, bytes) in &extras {
+            let dest = Destination {
+                installation: id.clone(),
+                relative: (*relative).into(),
+            };
+            if paths::target(&i.root, relative)?.exists() {
+                let m = self.state.managed.get(&dest.key()).context(
+                    "Un composant graphique existe déjà. Il ne sera pas remplacé automatiquement.",
+                )?;
+                ensure!(
+                    paths::hash(&self.resolve(&dest)?)?.as_deref() == Some(m.current.as_str()),
+                    "Composant ReShade modifié : {relative}."
+                );
+                ensure!(
+                    m.original.is_none()
+                        && Some(m.current.as_str())
+                            == Some(format!("{:x}", sha2::Sha256::digest(bytes)).as_str()),
+                    "Composant ReShade modifié : {relative}."
+                );
+            }
+        }
+        Ok(Route {
+            installation: id,
+            relative: "plugins/reshade-shaders/Textures/Layer.png".into(),
+            extra: extras.into_iter().map(|(p, b)| (p.into(), b)).collect(),
         })
     }
     pub fn recognize_import(&self, preferred: &str) -> Result<Value> {

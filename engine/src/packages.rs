@@ -134,7 +134,7 @@ impl Engine {
                     id: Uuid::new_v4().to_string(),
                     source: "modshift:generated".into(),
                     name: dest.relative.clone(),
-                    kind: "Préréglage ReShade".into(),
+                    kind: "Composant ReShade".into(),
                     bytes: bytes.len() as u64,
                     blob: self.store_file(temp.path())?,
                     expected_original: self
