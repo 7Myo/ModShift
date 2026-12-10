@@ -1,5 +1,10 @@
 # Historique
 
+## 1.4.3 — Aperçus réels sans texte
+- Miniatures HTML des vrais composants de l’application et feuille de style partagée.
+- Textes remplacés par des traits neutres ; vrais panneaux, capsules, icônes et boutons.
+- Isolation des aperçus et libération à la fermeture des palettes.
+
 ## 1.4.2 — Profils et sélecteur commun
 - Action de création centrée sans profil et rapprochée de la liste lorsqu’elle est remplie.
 - Un seul bouton et sélecteur Windows natif commun pour fichiers et dossiers.

@@ -71,3 +71,7 @@ Le dernier scénario vérifie la localisation d’un autre jeu alors que FiveM e
 Le sélecteur Windows commun utilise IFileOpenDialog, avec sélection mixte via GetSelectedItems et le bouton natif Ajouter la sélection. La compilation croisée vérifie les interfaces COM, les événements, la libération mémoire et le shell. L’interaction native Windows n’a pas été exécutée dans le cloud. Le repli non Windows sélectionne les fichiers ; les dossiers peuvent être déposés.
 
 Les tests d’interface vérifient le bouton unique avec un résultat mixte simulé, le centrage sans profil à 1720 × 1080, l’action près de la liste remplie, les proportions des miniatures en plein écran et la mise en page sans défilement aux différentes tailles.
+
+## 1.4.3
+
+32 tests d’interface passent, dont la vérification des vrais panneaux, du bouton d’importation, des icônes, de la feuille de style partagée et de l’absence de texte dans les miniatures HTML isolées. Les 4 tests concernés ont aussi été relancés après le réglage final des tons clairs/sombres et de la taille des miniatures. Compilation croisée Windows vérifiée. Aucune image de capture ne sert d’aperçu dans les paramètres.
