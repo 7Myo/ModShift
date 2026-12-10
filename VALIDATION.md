@@ -61,3 +61,7 @@ Le dernier scénario vérifie la localisation d’un autre jeu alors que FiveM e
 ## Reconnaissance 1.3.0
 
 55 tests moteur locaux, 56 sous Windows et 28 tests d’interface. Nouveaux scénarios : dossier citizen, profil mixte FiveM et audio GTA, calque PNG valide avec chemins ReShade configurés, techniques préservées, annulation exacte, réimport du pack enregistré et refus des exécutables. La frontière du dossier de données reste protégée ; seul l’export temporaire produit par le moteur peut être réimporté. Compilation croisée Windows vérifiée. Aucune installation automatique de ReShade absent ni exécution graphique réelle n’est revendiquée.
+
+## 1.4.0
+
+62 tests moteur locaux et un contrôle croisé Windows vérifient les transactions et les nouveaux scénarios ReShade : staging sans écriture de jeu, installation des octets embarqués, édition, réouverture, annulation, dépendance modifiée, configuration partielle, mode GPU incompatible et PNG invalide. Les tests UI retirent les anciens rôles prédits et vérifient l’application directe quand seuls des ajouts sont prévus ; les remplacements gardent leur confirmation. Voir docs/COMPATIBILITY-1.4.0.md pour la provenance et les limites des essais de jeu.

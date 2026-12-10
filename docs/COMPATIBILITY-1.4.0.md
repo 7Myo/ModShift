@@ -1,0 +1,11 @@
+# Installation des calques — 1.4.0
+
+Le runtime embarqué provient de https://reshade.me/downloads/ReShade_Setup_4.9.1.exe : l’archive ZIP de cet EXE est lue, son entrée ReShade64.dll est extraite sans exécuter l’installateur. Voir engine/assets/reshade/provenance.json pour les empreintes, et LICENSE.md dans ce dossier pour les droits de redistribution BSD. Le shader Layer.fx autonome est une source ModShift.
+
+L’installation automatique cible FiveM Legacy, dans plugins/dxgi.dll. Elle intervient uniquement à l’application du profil, via les mêmes transactions que les mods : staging, prévisualisation, validation des empreintes, journal, copie et annulation. Aucun téléchargement ni lancement de binaire n’intervient sur le poste utilisateur. C’est le jeu qui chargera la bibliothèque à son prochain lancement. Le PNG est décodé avant de préparer les composants. Un nom Layer/crosshair/reticle ou une forte transparence est nécessaire ; l’application refuse de deviner l’emplacement d’une image quelconque.
+
+Une configuration partielle ou inconnue, un Layer.fx incompatible, un chemin externe, une installation ambiguë ou un changement externe bloque l’opération. Un ReShade configuré reste en place : les autres techniques du preset sont préservées, et le shader Layer manquant peut être ajouté. Les dépendances installées par ModShift restent incluses lors de l’édition du profil.
+
+Le choix 4.9.1 évite la branche 5+ que le code client FiveM conditionne à un acquittement spécifique. ModShift ne l’écrit pas. Le mode GPU NUI en processus est incompatible avec cette version : un indicateur explicite dans CitizenFX.ini est refusé. Un réglage défini ailleurs ou une restriction ultérieure du client peut encore empêcher le chargement. Cette version ancienne est épinglée, pas présentée comme la dernière version de ReShade.
+
+Les tests effectuent des copies et annulations sur disque, avec de vrais octets du runtime embarqué et des fichiers de jeu synthétiques. Le cloud ne dispose pas d’une session GTA/FiveM : la compilation du shader par le jeu, le rendu du crosshair, les interactions anti-cheat et le chargement effectif de la DLL restent à vérifier sur Windows. Aucun fonctionnement universel n’est revendiqué. La modification interne des archives RPF reste hors périmètre.
