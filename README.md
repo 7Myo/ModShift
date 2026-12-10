@@ -1,12 +1,12 @@
-# ModShift 1.3.1
+# ModShift 1.4.0
 
 Une fenêtre, deux panneaux. Créez des packs de fichiers, puis appliquez-les à votre jeu.
 
-**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.3.1/ModShift_1.3.1_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.3.1) · [GitHub de 7Myo](https://github.com/7Myo)
+**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.4.0/ModShift_1.4.0_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.4.0) · [GitHub de 7Myo](https://github.com/7Myo)
 
-![Profils](docs/screenshots/v1.3.0/dark-details.png)
+![Profils](docs/screenshots/v1.4.0/dark-details.png)
 
-[Galerie de captures actualisées](docs/screenshots/v1.3.0/README.md).
+[Galerie de captures actualisées](docs/screenshots/v1.4.0/README.md).
 
 ## Créer un profil
 
@@ -33,10 +33,10 @@ Les anciens profils et références de base sont conservés dans les données lo
 - **Packs client FiveM RPF7 avec manifeste assembly.xml validé** : installation dans `mods`, avec contrôle des ressources déclarées.
 - **ZIP** : extraction sécurisée et analyse des fichiers qu’il contient.
 - **RPF GTA préparés** : remplacement aux chemins GTA pris en charge lorsque l’original est présent. Les chemins internes à un ZIP doivent être préparés correctement. ModShift ne réécrit pas le contenu d’une archive Rockstar.
-- **Layer / crosshair PNG** : avec ReShade et un `Layer.fx` SweetFX compatible déjà présents, lecture des chemins configurés, décodage PNG, installation de la texture attendue et activation de Layer dans une copie sauvegardée du préréglage. Les autres paramètres sont conservés. Une image quelconque n’est pas assimilée automatiquement à un crosshair.
+- **Layer / crosshair PNG** : avec installation locale de ReShade si absent sur FiveM Legacy, ou réutilisation d’un ReShade et `Layer.fx` compatible présents, lecture des chemins configurés, décodage PNG, installation de la texture attendue et activation de Layer dans une copie sauvegardée du préréglage. Les autres paramètres sont conservés. Une image quelconque n’est pas assimilée automatiquement à un crosshair.
 - **Ressources internes de RPF isolées, presets/shaders ReShade sans routage confirmé, code, OIV, RAR, 7z et destinations ambiguës** : pas d’installation automatique inventée. L’application explique pourquoi le pack n’est pas applicable. Décompressez les formats non pris en charge ou fournissez un pack compatible.
 
-Les effets indiqués dans le détail sont probables lorsque leur identification repose sur des chemins de ressources. Un nom d’archive seul ne prouve aucun effet. Les installations FiveM liées à Enhanced restent soumises aux restrictions de compatibilité du moteur.
+Le détail affiche le nom, les chemins et le format des fichiers. Aucune prédiction d’effet en jeu n’est affichée.
 
 ## Installation et mises à jour
 
@@ -80,9 +80,9 @@ La sélection s’applique immédiatement et reste enregistrée après redémarr
 
 La police Inter est embarquée localement sous [licence OFL](ui/assets/fonts/OFL.txt), sans requête vers un service de polices. Les icônes de commande sont des SVG cohérents. Le logo garde ses deux formes sur fond transparent, y compris les ressources d’icône générées pour l’application.
 
-![Miniatures de palettes](docs/screenshots/v1.3.0/appearance-palettes-1.png)
+![Miniatures de palettes](docs/screenshots/v1.4.0/appearance-palettes-1.png)
 
-![Palettes colorées](docs/screenshots/v1.3.0/appearance-palettes-2.png)
+![Palettes colorées](docs/screenshots/v1.4.0/appearance-palettes-2.png)
 
 Les erreurs détaillées s’ouvrent dans leur propre vue paginée. Le bouton Retour conserve les fichiers et le nom du profil ; le formulaire n’est pas comprimé par un long message d’erreur.
 
@@ -99,11 +99,13 @@ La reconnaissance combine l’arborescence du pack, les formats analysés, les f
 | `hud.gfx`, `hud_reticle.gfx` | `citizen/common/data/ui` |
 | RPF client FiveM validé | `FiveM.app/mods` |
 | RPF audio dont l’original est trouvé | `GTA/x64/audio/sfx` |
-| Calque PNG reconnu et ReShade configuré | Chemin de texture attendu par Layer, avec activation et annulation du preset |
+| Calque PNG reconnu | Chemin de texture attendu par Layer, avec activation et annulation du preset |
 | README, licence et instructions textuelles | Conservés dans le profil, sans copie dans le jeu |
 
 Le nom, les indices de transparence et le décodage du PNG contribuent à reconnaître un calque. Les chemins ReShade relatifs ou absolus restent bornés à l’installation ; les destinations externes ne sont pas écrasées. Les conflits et les installations ambiguës bloquent l’application plutôt que de choisir au hasard. Fermez le jeu avant d’appliquer.
 
-**ReShade absent n’est pas installé automatiquement dans cette version.** L’application indique le composant ou le shader manquant et propose sa page officielle. Les sources de FiveM contiennent des restrictions sur certaines versions ; aucun acquittement ni contournement n’est ajouté. L’accès au téléchargement officiel a répondu HTTP 403 dans le cloud. Les formats Layer personnalisés, l’installation du runtime absent et la modification interne des RPF avec OpenIV restent à intégrer et à tester séparément. [Recherche et limites](docs/COMPATIBILITY-1.3.0.md).
+**ReShade automatique pour FiveM Legacy** : un PNG Layer/crosshair reconnu prépare ReShade 4.9.1 x64 et un shader Layer autonome si le client n’a aucun composant graphique existant. Cliquez sur **Appliquer** : copie locale silencieuse, sans assistant, téléchargement ni exécution d’un installateur. Le runtime provient de l’archive officielle, avec empreinte SHA-256 fixe et licence conservée. L’ensemble utilise les transactions, sauvegardes et annulations du profil. Le jeu doit être fermé. Une DLL/configuration inconnue, un shader incompatible ou une modification externe bloque l’opération. Avec un ReShade configuré existant, ses chemins et son preset sont conservés ; Layer est ajouté s’il manque.
+
+Cette automatisation vise FiveM Legacy. Elle ne modifie aucun acquittement de compatibilité FiveM et refuse le mode GPU NUI en processus lorsqu’il est déclaré dans CitizenFX.ini. Des réglages externes et restrictions du client peuvent encore empêcher le chargement : la copie validée ne constitue pas un essai du rendu en jeu. Aucun essai interactif Windows/GTA/FiveM n’a été réalisé dans ce cloud. Les ressources internes de RPF nécessitent toujours un conteneur préparé ; OpenIV n’est pas automatisé.
 
 La version 1.3.1 utilise le logo ModShift pour l’icône du programme d’installation Windows.

@@ -1,5 +1,11 @@
 # Historique
 
+## 1.4.0 — Installation Layer et fichiers lisibles
+- Installation locale silencieuse et annulable de ReShade 4.9.1 x64 sur FiveM Legacy sans configuration graphique existante.
+- Ajout du shader Layer absent dans un ReShade configuré, sans remplacer de shader inconnu.
+- Retrait des prédictions de rôle des fichiers ; noms, chemins et formats conservés.
+- Tests de staging, persistance, édition, annulation et refus des changements externes.
+
 ## 1.3.1 — Icône de l’installateur
 - Logo ModShift explicitement intégré au fichier EXE de l’installateur NSIS.
 
