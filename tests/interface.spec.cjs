@@ -71,7 +71,7 @@ async function boot(page, mode = "normal") {
                   {
                     name: "Layer.png",
                     reason:
-                      "ReShade non détecté. Installez une version compatible et l’effet Layer.fx.",
+                      "Configuration ReShade existante ambiguë. Aucun fichier ne sera remplacé.",
                   },
                 ],
               };
@@ -130,7 +130,7 @@ async function boot(page, mode = "normal") {
                 token: "bound-preview",
                 changes: [
                   { path: "mods/tracers.rpf", action: "add" },
-                  { path: "mods/weapons.rpf", action: "replace" },
+                  { path: "mods/weapons.rpf", action: mode === "add-only" ? "add" : "replace" },
                 ],
               };
             if (r.action === "apply_package") {
@@ -329,7 +329,7 @@ test("current game backup is optional and available during file collection", asy
   await expect(page.locator("#source-count")).toHaveText("2 fichiers");
   await page.screenshot({ path: "artifacts/current-backup.png" });
 });
-test("inventory shows paths and evidence safely", async ({ page }) => {
+test("inventory shows paths without predicted effects", async ({ page }) => {
   await boot(page);
   await page.locator("#profile-toggle").click();
   await page
@@ -341,9 +341,15 @@ test("inventory shows paths and evidence safely", async ({ page }) => {
   )
     await page.locator("#inspect-next").click();
   await expect(page.locator("#inspector-value")).toContainText("C:\\FiveM.app");
-  while ((await page.locator("#inspector-label").textContent()) !== "Source")
+  await expect(page.locator(".file-row").first()).not.toContainText("probables");
+  const labels = [];
+  for (let n = 0; n < 6; n++) {
+    labels.push(await page.locator("#inspector-label").textContent());
+    if ((await page.locator("#inspect-next").getAttribute("data-unavailable")) === "true") break;
     await page.locator("#inspect-next").click();
-  await expect(page.locator("#inspector-value")).toContainText("assembly.xml");
+  }
+  expect(labels).not.toContain("Rôle");
+  expect(labels).not.toContain("Certitude");
   await page.screenshot({ path: "artifacts/file-evidence.png" });
 });
 test("unresolved errors persist without empty created profile", async ({
@@ -694,4 +700,14 @@ test("missing ReShade is explicit without a game question or fake installation",
   await expect(page.locator("#reshade-help")).toBeVisible();
   await assertNoScroll(page);
   await page.screenshot({ path: "artifacts/reshade-required.png" });
+});
+
+test("adding new files applies in one click and keeps undo", async ({ page }) => {
+  await boot(page, "add-only");
+  await page.locator("#profile-toggle").click();
+  await page.getByRole("button", { name: "Pack Réaliste", exact: true }).click();
+  await page.locator("#apply-profile").click();
+  await expect(page.locator("#status")).toHaveText("Profil appliqué");
+  await expect(page.locator("#undo")).toBeVisible();
+  expect(await page.evaluate(() => window.requests.filter(r => r.action === "apply_package").length)).toBe(1);
 });

@@ -462,7 +462,7 @@ function renderInventory() {
   paginate(
     $("#file-list"),
     inventory.filter((file) =>
-      [file.name, file.relative, file.effect]
+      [file.name, file.relative]
         .join(" ")
         .toLocaleLowerCase()
         .includes(query),
@@ -474,7 +474,7 @@ function renderInventory() {
         name = document.createElement("strong"),
         role = document.createElement("span");
       name.textContent = file.name;
-      role.textContent = file.effect;
+      role.textContent = file.relative;
       role.className = "muted";
       text.append(name, role);
       button.append(text);
@@ -485,9 +485,6 @@ function renderInventory() {
             ["Destination", file.absolute],
             ["Chemin", file.relative],
             ["Type", file.kind],
-            ["Rôle", file.effect],
-            ["Certitude", file.confidence],
-            ["Source", file.evidence],
             ["Ressources", file.resources?.join("\n")],
           ],
           "details",
@@ -687,6 +684,10 @@ $("#apply-profile").onclick = () =>
     const preview = await api("preview_" + applyKind, { id: current.id });
     applyToken = preview.token;
     const changes = preview.changes;
+    if (changes.every((change) => change.action === "add")) {
+      await commitProfile();
+      return;
+    }
     $("#restore-summary").textContent = changes.length
       ? changes.length +
         " fichiers concernés. L’état précédent pourra être restauré."
@@ -699,17 +700,17 @@ $("#apply-profile").onclick = () =>
       ? "Confirmer et appliquer"
       : "Terminer";
   });
-$("#confirm-apply").onclick = () =>
-  run(async () => {
-    state = await api(
-      applyKind === "package" ? "apply_package" : "commit_configuration",
-      { token: applyToken },
-    );
-    applyToken = null;
-    view("list", "Mes profils");
-    manage(false);
-    status("Profil appliqué");
-  });
+async function commitProfile() {
+  state = await api(
+    applyKind === "package" ? "apply_package" : "commit_configuration",
+    { token: applyToken },
+  );
+  applyToken = null;
+  view("list", "Mes profils");
+  manage(false);
+  status("Profil appliqué");
+}
+$("#confirm-apply").onclick = () => run(commitProfile);
 $("#cancel-apply").onclick = () => {
   applyToken = null;
   view("details", current.name);
