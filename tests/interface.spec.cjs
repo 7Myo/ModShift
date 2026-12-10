@@ -49,6 +49,10 @@ async function boot(page, mode = "normal") {
         core: {
           invoke: async (command, args = {}) => {
             if (command === "native_material") return false;
+            if (command === "pick_sources") {
+              window.nativeOptions.push({ mixed: true });
+              return mode === "mixed" ? ["C:\\Packs\\citizen", "D:\\Packs\\weapons.rpf"] : ["C:\\Downloads\\tracers.rpf", "D:\\Packs\\weapons.rpf"];
+            }
             if (command === "check_updates")
               return {
                 version: mode === "update" ? "1.1.1" : null,
@@ -200,8 +204,7 @@ for (const scheme of ["light", "dark"])
     await page.waitForTimeout(380);
     await page.screenshot({ path: `artifacts/${scheme}-files.png` });
     expect(await page.evaluate(() => window.nativeOptions[0])).toEqual({
-      multiple: true,
-      directory: false,
+      mixed: true,
     });
     await expect(page.locator("#profile-name")).toBeHidden();
     await page.locator("#continue-files").click();
@@ -667,16 +670,14 @@ test("another game can be located even when FiveM is already detected", async ({
   await page.screenshot({ path: "artifacts/locate-game.png" });
 });
 
-test("folder selection uses the native multi-folder picker", async ({
-  page,
-}) => {
-  await boot(page);
-  await page.locator("#browse-folder").click();
-  await expect(page.locator("#source-count")).toHaveText("1 fichiers");
-  expect(await page.evaluate(() => window.nativeOptions[0])).toEqual({
-    directory: true,
-    multiple: true,
-  });
+test("one picker accepts files and folders together", async ({ page }) => {
+  await boot(page, "mixed");
+  await page.locator("#browse").click();
+  await expect(page.locator("#source-count")).toHaveText("2 fichiers");
+  expect(await page.evaluate(() => window.nativeOptions[0])).toEqual({ mixed: true });
+  await expect(page.locator("#browse-folder")).toHaveCount(0);
+  await expect(page.locator("#add-folders")).toHaveCount(0);
+  await expect(page.locator("#source-list")).toContainText("citizen");
 });
 
 test("recognized inputs skip the generic game selection", async ({ page }) => {
@@ -710,4 +711,34 @@ test("adding new files applies in one click and keeps undo", async ({ page }) =>
   await expect(page.locator("#status")).toHaveText("Profil appliqué");
   await expect(page.locator("#undo")).toBeVisible();
   expect(await page.evaluate(() => window.requests.filter(r => r.action === "apply_package").length)).toBe(1);
+});
+
+test("empty profiles center the action and populated profiles keep it beside the list", async ({ page }) => {
+  await boot(page, "empty");
+  await page.setViewportSize({ width: 1720, height: 1080 });
+  await page.locator("#profile-toggle").click();
+  await page.waitForTimeout(380);
+  const button = await page.locator("#new-profile").boundingBox();
+  const panel = await page.locator(".profile-content").boundingBox();
+  expect(Math.abs(button.x + button.width / 2 - (panel.x + panel.width / 2))).toBeLessThan(3);
+  expect(Math.abs(button.y + button.height / 2 - (panel.y + panel.height / 2))).toBeLessThan(50);
+  await page.screenshot({ path: "artifacts/empty-profiles-large.png" });
+  await boot(page);
+  await page.locator("#profile-toggle").click();
+  await page.waitForTimeout(380);
+  expect((await page.locator("#new-profile").boundingBox()).y).toBeLessThan((await page.locator("#profile-list").boundingBox()).y);
+});
+
+test("palette skeletons keep window proportions on a maximized display", async ({ page }) => {
+  await boot(page);
+  await page.setViewportSize({ width: 1720, height: 1080 });
+  await page.locator("#settings").click();
+  await page.locator("#appearance-choice").click();
+  const boxes = await page.locator(".palette-skeleton").evaluateAll(nodes => nodes.map(node => ({ width: node.clientWidth, height: node.clientHeight })));
+  for (const box of boxes) {
+    expect(box.width / box.height).toBeGreaterThan(1.25);
+    expect(box.width / box.height).toBeLessThan(1.42);
+  }
+  await assertNoScroll(page);
+  await page.screenshot({ path: "artifacts/palettes-large.png" });
 });
