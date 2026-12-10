@@ -1280,7 +1280,7 @@ button .icon {
   position: relative;
   border: 2px solid transparent;
   background: var(--canvas);
-  padding: 6px 12px;
+  padding: 0;
   min-height: 0;
   border-radius: 13px;
   overflow: hidden;
@@ -1294,9 +1294,8 @@ button .icon {
 }
 .palette-skeleton {
   display: block;
-  width: min(100cqw, calc(100cqh * 4 / 3), 360px);
-  height: auto;
-  aspect-ratio: 4 / 3;
+  width: 100%;
+  height: 100%;
   min-height: 0;
   margin: 0;
   padding: 0;
@@ -1321,7 +1320,7 @@ button .icon {
     gap: 6px;
   }
   .palette-tile {
-    padding: 3px 8px;
+    padding: 0;
     border-radius: 10px;
   }
   #palette-panel {

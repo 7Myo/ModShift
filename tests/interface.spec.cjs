@@ -729,17 +729,26 @@ test("empty profiles center the action and populated profiles keep it beside the
   expect((await page.locator("#new-profile").boundingBox()).y).toBeLessThan((await page.locator("#profile-list").boundingBox()).y);
 });
 
-test("palette skeletons keep window proportions on a maximized display", async ({ page }) => {
+test("palette skeletons fill their cards and adapt the real layout", async ({ page }) => {
   await boot(page);
   await page.setViewportSize({ width: 1720, height: 1080 });
   await page.locator("body > header #settings").click();
   await page.locator("#appearance-choice").click();
-  const boxes = await page.locator(".palette-skeleton").evaluateAll(nodes => nodes.map(node => ({ width: node.clientWidth, height: node.clientHeight })));
-  for (const box of boxes) {
-    expect(box.width / box.height).toBeGreaterThan(1.25);
-    expect(box.width / box.height).toBeLessThan(1.42);
+  for (const [width, height] of [[900, 350], [800, 600], [1720, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(400);
+    const boxes = await page.locator(".palette-skeleton").evaluateAll(nodes => nodes.map(node => {
+      const tile = node.parentElement;
+      const stage = node.shadowRoot.querySelector(".preview-stage");
+      return { width: node.clientWidth, height: node.clientHeight, cardWidth: tile.clientWidth, cardHeight: tile.clientHeight, stageHeight: stage.clientHeight };
+    }));
+    for (const box of boxes) {
+      expect(Math.abs(box.width - box.cardWidth)).toBeLessThan(2);
+      expect(Math.abs(box.height - box.cardHeight)).toBeLessThan(2);
+      expect(box.stageHeight).toBeGreaterThanOrEqual(350);
+    }
+    await assertNoScroll(page);
   }
-  await assertNoScroll(page);
   await page.screenshot({ path: "artifacts/palettes-large.png" });
 });
 

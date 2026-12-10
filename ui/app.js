@@ -250,7 +250,13 @@ function renderSettings() {
 const previewObserver = new ResizeObserver((entries) => {
   for (const { target, contentRect } of entries) {
     const stage = target.shadowRoot?.querySelector(".preview-stage");
-    if (stage) stage.style.transform = `scale(${contentRect.width / 800})`;
+    if (stage && contentRect.width > 0 && contentRect.height > 0) {
+      const ratio = contentRect.width / contentRect.height;
+      const width = Math.max(800, 350 * ratio);
+      stage.style.width = `${width}px`;
+      stage.style.height = `${width / ratio}px`;
+      stage.style.transform = `scale(${contentRect.width / width})`;
+    }
   }
 });
 function applicationSkeleton(item) {
