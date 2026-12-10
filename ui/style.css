@@ -1272,6 +1272,9 @@ button .icon {
   min-height: 0;
 }
 .palette-tile {
+  display: grid;
+  place-items: center;
+  container-type: size;
   position: relative;
   border: 2px solid transparent;
   background: var(--canvas);
@@ -1288,10 +1291,13 @@ button .icon {
   background: var(--canvas);
 }
 .palette-skeleton {
-  height: 100%;
+  width: min(100cqw, calc(100cqh * 4 / 3), 260px);
+  height: auto;
+  aspect-ratio: 4 / 3;
   min-height: 0;
-  max-width: 110px;
-  margin: auto;
+  max-width: none;
+  margin: 0;
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1490,4 +1496,22 @@ button.danger,
     padding: 6px 10px;
     font-size: 12px;
   }
+}
+
+.profile-content.profiles-empty:has(#profile-list:not([hidden])) #profile-list {
+  display: none;
+}
+.profile-content.profiles-empty:has(#profile-list:not([hidden])) #new-profile {
+  margin: auto;
+  align-self: center;
+  padding: 14px 24px;
+  border: 1px solid var(--line);
+  background: var(--glass);
+}
+.profile-content:not(.profiles-empty):has(#profile-list:not([hidden])) #new-profile {
+  order: 0;
+  align-self: flex-start;
+}
+.profile-content:not(.profiles-empty):has(#profile-list:not([hidden])) #profile-list {
+  order: 1;
 }

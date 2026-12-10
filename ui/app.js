@@ -183,8 +183,6 @@ function decorateIcons() {
     "tools-back": "chevron-left",
     "new-profile": "plus",
     "add-files": "plus",
-    "add-folders": "folder",
-    "browse-folder": "folder",
     browse: "upload",
     "apply-profile": "check",
     "edit-profile": "edit",
@@ -388,12 +386,9 @@ function render() {
   }
   const list = $("#profile-list");
   list.replaceChildren();
-  if (!visibleProfiles().length) {
-    const p = document.createElement("p");
-    p.className = "empty-state";
-    p.textContent = "Vos packs, prêts à être appliqués.";
-    list.append(p);
-  }
+  const empty = visibleProfiles().length === 0;
+  $(".profile-content").classList.toggle("profiles-empty", empty);
+  $("#new-profile").textContent = empty ? "Créer un profil" : "＋ Nouveau profil";
   paginate(
     list,
     visibleProfiles(),
@@ -603,8 +598,8 @@ async function beginFiles(paths = [], profile = null) {
     renderTargets(target?.id);
   }
 }
-async function chooseFiles(directory = false) {
-  const result = await tauri.dialog.open({ multiple: true, directory });
+async function chooseFiles() {
+  const result = await tauri.core.invoke("pick_sources");
   return typeof result === "string" ? [result] : result || [];
 }
 async function addSources(paths) {
@@ -615,19 +610,8 @@ async function addSources(paths) {
     await previewSources([...new Set([...sources, ...paths])]);
   }
 }
-$("#new-profile").onclick = () => run(() => beginFiles());
-$("#browse").onclick = () =>
-  run(async () => {
-    await beginFiles();
-    await addSources(await chooseFiles());
-  });
-$("#browse-folder").onclick = () =>
-  run(async () => {
-    const paths = await chooseFiles(true);
-    if (paths.length) await beginFiles(paths);
-  });
-$("#add-folders").onclick = () =>
-  run(async () => addSources(await chooseFiles(true)));
+$("#new-profile").onclick = () => run(async () => addSources(await chooseFiles()));
+$("#browse").onclick = () => run(async () => addSources(await chooseFiles()));
 $("#add-files").onclick = () =>
   run(async () => addSources(await chooseFiles()));
 $("#continue-files").onclick = () => {
