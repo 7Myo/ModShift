@@ -1,10 +1,10 @@
-# ModShift 1.4.0
+# ModShift 1.4.1
 
-Une fenêtre, deux panneaux. Créez des packs de fichiers, puis appliquez-les à votre jeu.
+Une fenêtre de 800 × 600 au lancement, centrée et redimensionnable. Deux panneaux. Créez des packs de fichiers, puis appliquez-les à votre jeu.
 
-**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.4.0/ModShift_1.4.0_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.4.0) · [GitHub de 7Myo](https://github.com/7Myo)
+**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.4.1/ModShift_1.4.1_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.4.1) · [GitHub de 7Myo](https://github.com/7Myo)
 
-![Profils](docs/screenshots/v1.4.0/dark-details.png)
+![Fenêtre 800 × 600](docs/screenshots/v1.4.1/window-800x600.png)
 
 [Galerie de captures actualisées](docs/screenshots/v1.4.0/README.md).
 

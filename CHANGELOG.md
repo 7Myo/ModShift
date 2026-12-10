@@ -1,5 +1,9 @@
 # Historique
 
+## 1.4.1 — Fenêtre plus confortable
+- Ouverture centrée en 800 × 600 pixels logiques au lieu de 540 × 460.
+- Redimensionnement et disposition à deux panneaux conservés.
+
 ## 1.4.0 — Installation Layer et fichiers lisibles
 - Installation locale silencieuse et annulable de ReShade 4.9.1 x64 sur FiveM Legacy sans configuration graphique existante.
 - Ajout du shader Layer absent dans un ReShade configuré, sans remplacer de shader inconnu.
