@@ -1,6 +1,7 @@
 use crate::transaction::Step;
 use crate::*;
 use serde_json::{json, Value};
+use std::io::Write;
 
 #[derive(Clone, Deserialize, Serialize)]
 pub(crate) struct ActivationContext {
@@ -42,8 +43,6 @@ impl Engine {
                 "Ce profil ne peut pas être modifié comme un pack."
             );
         }
-        let target = self.installation(installation)?;
-        detect::supports_client_mods(target)?;
         let draft = self
             .draft
             .as_ref()
@@ -52,26 +51,31 @@ impl Engine {
         let mut destinations = BTreeSet::new();
         let mut claims = BTreeSet::new();
         for file in &draft.candidates {
-            let relative = if let Some(game) = file.rule.game {
-                ensure!(game == target.game, "Ce pack correspond à un autre jeu.");
-                file.rule
-                    .destination
-                    .clone()
-                    .context("Destination inconnue.")?
-            } else {
-                match file.rule.kind {
-                    "Preset ReShade" => "ModShift/ReShadePreset.ini".into(),
-                    "Image PNG" => bail!("{} : l’emplacement d’une image seule est ambigu. Fournissez un pack client compatible.", file.name),
-                    "Archive RPF" => {
-                        ensure!(target.game != Game::FiveM, "{} : archive sans manifeste client FiveM reconnu.", file.name);
-                        catalog::manual_destination(&file.rule, target.game, &file.name, &file.name)?
-                    },
-                    _ => bail!("{} : destination automatique non déterminable ({}). Fournissez un pack préparé compatible, sans exécutable.", file.name, file.rule.kind),
-                }
-            };
+            if crate::compat::documentation(&file.name) {
+                entries.push(Entry {
+                    id: Uuid::new_v4().to_string(),
+                    source: file.source.clone(),
+                    name: file.name.clone(),
+                    kind: "Documentation non installée".into(),
+                    bytes: file.bytes,
+                    destination: None,
+                    blob: self.store_file(&file.path)?,
+                    expected_original: None,
+                    claims: vec![],
+                });
+                continue;
+            }
+            let route = self.route_file(file, installation)?;
+            let target = self.installation(&route.installation)?;
+            detect::supports_client_mods(target)?;
+            let relative = route.relative;
             let relative = paths::relative(&relative)?;
             ensure!(
-                destinations.insert(relative.to_lowercase()),
+                destinations.insert(format!(
+                    "{}:{}",
+                    route.installation,
+                    relative.to_lowercase()
+                )),
                 "Plusieurs fichiers ciblent {relative}."
             );
             for claim in &file.rule.claims {
@@ -81,7 +85,7 @@ impl Engine {
                 );
             }
             let destination = Destination {
-                installation: installation.into(),
+                installation: route.installation.clone(),
                 relative,
             };
             let path = self.resolve(&destination)?;
@@ -103,19 +107,64 @@ impl Engine {
                 id: Uuid::new_v4().to_string(),
                 source: file.source.clone(),
                 name: file.name.clone(),
-                kind: file.rule.kind.into(),
+                kind: if file.rule.kind == "Image PNG" {
+                    "Calque ReShade".into()
+                } else {
+                    file.rule.kind.into()
+                },
                 bytes: file.bytes,
                 destination: Some(destination),
                 blob: self.store_file(&file.path)?,
                 expected_original: original,
                 claims: file.rule.claims.clone(),
             });
+            for (relative, bytes) in route.extra {
+                let dest = Destination {
+                    installation: route.installation.clone(),
+                    relative,
+                };
+                ensure!(
+                    destinations.insert(dest.key()),
+                    "Plusieurs calques ciblent le même préréglage."
+                );
+                let mut temp = NamedTempFile::new_in(self.data.join("drafts"))?;
+                temp.write_all(&bytes)?;
+                let before = paths::hash(&self.resolve(&dest)?)?;
+                entries.push(Entry {
+                    id: Uuid::new_v4().to_string(),
+                    source: "modshift:generated".into(),
+                    name: dest.relative.clone(),
+                    kind: "Préréglage ReShade".into(),
+                    bytes: bytes.len() as u64,
+                    blob: self.store_file(temp.path())?,
+                    expected_original: self
+                        .state
+                        .managed
+                        .get(&dest.key())
+                        .map(|m| m.original.clone())
+                        .unwrap_or(before),
+                    destination: Some(dest),
+                    claims: vec![],
+                });
+            }
         }
-        ensure!(!entries.is_empty(), "Ajoutez au moins un fichier.");
+        ensure!(
+            entries.iter().any(|e| e.destination.is_some()),
+            "Aucun fichier installable dans cette sélection."
+        );
         let id = id
             .map(str::to_owned)
             .unwrap_or_else(|| Uuid::new_v4().to_string());
-        let root = target.root.clone();
+        let root = self
+            .installation(
+                &entries
+                    .iter()
+                    .find_map(|e| e.destination.as_ref())
+                    .unwrap()
+                    .installation,
+            )?
+            .root
+            .clone();
         let mut next = self.state.clone();
         next.profiles.retain(|p| p.id != id);
         next.profiles.push(Profile {
@@ -143,15 +192,28 @@ impl Engine {
             .context("Pack introuvable.")?;
         let temp = tempfile::tempdir_in(paths::target(&self.data, "drafts")?)?;
         let root = temp.path();
-        let mut files = Vec::new();
+        let export = paths::target(root, "Fichiers enregistrés")?;
+        fs::create_dir(&export)?;
         for entry in &profile.entries {
-            let path = paths::target(&root, &entry.name)?;
+            if entry.source == "modshift:generated" {
+                continue;
+            }
+            let Some(dest) = entry.destination.as_ref() else {
+                let basename = entry.name.rsplit('/').next().unwrap_or(&entry.name);
+                let path =
+                    paths::target(&export, &format!("Documentation/{}/{basename}", entry.id))?;
+                fs::create_dir_all(path.parent().unwrap())?;
+                fs::copy(self.verified_blob(&entry.blob)?, path)?;
+                continue;
+            };
+            let game = format!("{:?}", self.installation(&dest.installation)?.game);
+            let path = paths::target(&export, &format!("{game}/{}", dest.relative))?;
             if let Some(parent) = path.parent() {
                 fs::create_dir_all(parent)?;
             }
             fs::copy(self.verified_blob(&entry.blob)?, &path)?;
-            files.push(path);
         }
+        let files = vec![export];
         self.editing_sources = Some(temp);
         Ok(files)
     }

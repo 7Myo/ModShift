@@ -125,3 +125,12 @@
 - Contrôle final 1.2.0 : erreurs paginées en petite fenêtre sans perte du brouillon et contraste des textes secondaires renforcé.
 
 - Une autre installation peut être localisée même lorsqu’un jeu est déjà détecté ; elle est sélectionnée sans perte du brouillon.
+
+## 1.3.0 — Dossiers et reconnaissance
+- Sélecteur natif multi-dossiers, mélangé avec les fichiers et dépôts existants.
+- Routage par arborescence et formats : citizen, effets, timecycle, HUD, RPF client et audio GTA.
+- Profils multi-destinations, lien GTA/FiveM et absence de question générique quand le routage est déterminé.
+- Calque PNG avec Layer.fx/ReShade existants : texture, activation du preset, réglages conservés et annulation.
+- Documentation non installée et édition des packs enregistrés corrigée.
+- SVG dédié aux paramètres ; 55 tests moteur locaux et 28 tests d’interface.
+- Runtime ReShade absent et édition interne OpenIV non automatisés ; limites explicites.

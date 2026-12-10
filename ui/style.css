@@ -1473,3 +1473,21 @@ button.danger,
   font-size: 11px;
   padding: 7px;
 }
+.import-choices {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.file-actions #add-files,
+.file-actions #add-folders {
+  padding: 8px 12px;
+}
+@media (max-height: 400px) {
+  .import-choices button,
+  .file-actions #add-files,
+  .file-actions #add-folders {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+}

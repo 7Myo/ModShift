@@ -56,7 +56,12 @@
     svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("class", "icon");
     const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-    use.setAttribute("href", "assets/icons.svg#" + name);
+    use.setAttribute(
+      "href",
+      name === "settings"
+        ? "assets/settings.svg#settings"
+        : "assets/icons.svg#" + name,
+    );
     svg.append(use);
     return svg;
   }

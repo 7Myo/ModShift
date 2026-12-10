@@ -1420,3 +1420,104 @@ fn deleting_active_package_preserves_files_and_reversible_state() -> Result<()> 
     assert!(!f.fivem.join("mods/a.rpf").exists());
     Ok(())
 }
+
+#[test]
+fn folder_citizen_routes_and_applies_with_audio_in_another_game() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let dir = f.temp.path().join("citizen");
+    fs::create_dir_all(dir.join("common/data/effects"))?;
+    fs::write(dir.join("common/data/effects/bloodfx.dat"), b"blood pack")?;
+    fs::create_dir_all(f.legacy.join("x64/audio/sfx"))?;
+    fs::write(
+        f.legacy.join("x64/audio/sfx/WEAPONS_PLAYER.rpf"),
+        synthetic_rpf("original"),
+    )?;
+    let sound = f.temp.path().join("WEAPONS_PLAYER.rpf");
+    fs::write(&sound, synthetic_rpf("replacement"))?;
+    f.engine.preview_import(&[dir, sound])?;
+    assert_eq!(f.engine.recognize_import("")?["ready"], true);
+    let id = f.engine.save_package(None, "Mix", "")?;
+    assert!(!f
+        .fivem
+        .join("citizen/common/data/effects/bloodfx.dat")
+        .exists());
+    let preview = f.engine.preview_package(&id)?;
+    f.engine.apply_package(preview["token"].as_str().unwrap())?;
+    assert_eq!(
+        fs::read(f.fivem.join("citizen/common/data/effects/bloodfx.dat"))?,
+        b"blood pack"
+    );
+    assert_eq!(
+        fs::read(f.legacy.join("x64/audio/sfx/WEAPONS_PLAYER.rpf"))?,
+        synthetic_rpf("replacement")
+    );
+    f.engine.undo_direct()?;
+    assert_eq!(
+        fs::read(f.legacy.join("x64/audio/sfx/WEAPONS_PLAYER.rpf"))?,
+        synthetic_rpf("original")
+    );
+    Ok(())
+}
+#[test]
+fn layer_uses_configured_texture_path_activates_preset_and_undo_restores_it() -> Result<()> {
+    let mut f = Fixture::new()?;
+    fs::create_dir_all(f.fivem.join("plugins/Shaders/SweetFX"))?;
+    fs::write(
+        f.fivem.join("plugins/dxgi.dll"),
+        b"MZ synthetic test library",
+    )?;
+    fs::write(f.fivem.join("plugins/ReShade.ini"),b"[GENERAL]\nEffectSearchPaths=.\\Shaders\\**\nTextureSearchPaths=.\\Textures\\**\nPresetPath=active.ini\n")?;
+    fs::write(
+        f.fivem.join("plugins/active.ini"),
+        b"Techniques=Existing@Existing.fx\n[Existing.fx]\nValue=5\n",
+    )?;
+    fs::write(
+        f.fivem.join("plugins/Shaders/SweetFX/Layer.fx"),
+        b"#define LAYER_SOURCE \"Layer.png\"\ntechnique Layer {}",
+    )?;
+    let png = f.temp.path().join("crosshair.png");
+    {
+        let mut encoder = png::Encoder::new(File::create(&png)?, 1, 1);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header()?;
+        writer.write_image_data(&[255, 255, 255, 255])?;
+    }
+    f.engine.preview_import(&[png])?;
+    assert_eq!(f.engine.recognize_import("")?["ready"], true);
+    let id = f.engine.save_package(None, "Crosshair", "")?;
+    assert!(!f.fivem.join("plugins/Textures/Layer.png").exists());
+    apply_client_package(&mut f, &id)?;
+    assert!(f.fivem.join("plugins/Textures/Layer.png").exists());
+    let preset = fs::read_to_string(f.fivem.join("plugins/active.ini"))?;
+    assert!(preset.contains("Existing@Existing.fx,Layer@Layer.fx"));
+    assert!(preset.contains("Value=5"));
+    f.engine.undo_direct()?;
+    assert!(!f.fivem.join("plugins/Textures/Layer.png").exists());
+    assert_eq!(
+        fs::read(f.fivem.join("plugins/active.ini"))?,
+        b"Techniques=Existing@Existing.fx\n[Existing.fx]\nValue=5\n"
+    );
+    Ok(())
+}
+#[test]
+fn root_wrapper_graphics_paths_preserve_citizen_and_refuse_executables() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let pack = f.temp.path().join("Graphics");
+    fs::create_dir_all(pack.join("citizen/common/data/timecycle"))?;
+    fs::write(
+        pack.join("citizen/common/data/timecycle/timecycle_mods_1.xml"),
+        b"<timecycle/>",
+    )?;
+    fs::write(pack.join("readme.txt"), b"instructions")?;
+    f.engine.preview_import(&[pack.clone()])?;
+    let id = f.engine.save_package(None, "Graphics", "")?;
+    let exported = f.engine.package_sources(&id)?;
+    assert!(f.engine.preview_import(&[f.data.clone()]).is_err());
+    f.engine.preview_import(&exported)?;
+    assert_eq!(f.engine.recognize_import("")?["ready"], true);
+    fs::write(pack.join("citizen/inject.dll"), b"MZ")?;
+    f.engine.preview_import(&[pack])?;
+    assert!(f.engine.save_package(None, "Unsafe", "").is_err());
+    Ok(())
+}

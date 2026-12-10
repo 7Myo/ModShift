@@ -57,3 +57,7 @@ Refus d’une confirmation après changement de version GTA, annulation conserv�
 Le contrôle final de la 1.2.0 ajoute le scénario d’erreur à 390 × 350 et vérifie le retour au nom saisi. Les 25 tests d’interface passent.
 
 Le dernier scénario vérifie la localisation d’un autre jeu alors que FiveM est déjà détecté, sa sélection et l’absence de débordement à 390 × 350. Les 25 tests d’interface passent.
+
+## Reconnaissance 1.3.0
+
+55 tests moteur locaux, 56 sous Windows et 28 tests d’interface. Nouveaux scénarios : dossier citizen, profil mixte FiveM et audio GTA, calque PNG valide avec chemins ReShade configurés, techniques préservées, annulation exacte, réimport du pack enregistré et refus des exécutables. La frontière du dossier de données reste protégée ; seul l’export temporaire produit par le moteur peut être réimporté. Compilation croisée Windows vérifiée. Aucune installation automatique de ReShade absent ni exécution graphique réelle n’est revendiquée.

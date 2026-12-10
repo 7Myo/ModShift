@@ -13,6 +13,9 @@ use tauri_plugin_opener::OpenerExt;
 #[serde(tag = "action", rename_all = "snake_case")]
 enum Request {
     Snapshot,
+    RecognizeImport {
+        preferred: String,
+    },
     SavePackage {
         id: Option<String>,
         name: String,
@@ -84,6 +87,7 @@ enum Request {
 fn dispatch(engine: &mut Engine, request: Request) -> anyhow::Result<Value> {
     match request {
         Request::Snapshot => {}
+        Request::RecognizeImport { preferred } => return engine.recognize_import(&preferred),
         Request::SavePackage {
             id,
             name,
@@ -176,6 +180,7 @@ async fn modshift(app: tauri::AppHandle, request: Request) -> Result<Value, Stri
 #[serde(rename_all = "snake_case")]
 enum OfficialLink {
     Github,
+    Reshade,
     Repository,
     SteamHelp,
     EpicHelp,
@@ -187,6 +192,7 @@ enum OfficialLink {
 fn open_official(app: tauri::AppHandle, link: OfficialLink) -> Result<(), String> {
     let url = match link {
         OfficialLink::Github => "https://github.com/7Myo",
+        OfficialLink::Reshade => "https://reshade.me/",
         OfficialLink::Repository => "https://github.com/7Myo/ModShift/commits/main",
         OfficialLink::SteamHelp => "https://help.steampowered.com/en/faqs/view/0C48-FCBD-DA71-93EB",
         OfficialLink::EpicHelp => "https://www.epicgames.com/help/en-US/c-Category_EpicGamesStore/c-EpicGamesStore_LauncherSupport/how-do-i-verify-game-files-in-the-epic-games-launcher-a000084923",

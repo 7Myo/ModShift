@@ -1,6 +1,8 @@
 "use strict";
 const $ = (s) => document.querySelector(s);
 const tauri = window.__TAURI__;
+let recognition = null,
+  targetExplicit = false;
 let state,
   busy = false,
   current = null,
@@ -86,6 +88,9 @@ function showInspector(
   returnView = "details",
   title = current?.name || "Détails",
 ) {
+  $("#reshade-help").hidden = !fields.some(([_, value]) =>
+    String(value).includes("ReShade"),
+  );
   inspectReturn = returnView;
   inspectFields = fields;
   inspectPages = [];
@@ -98,7 +103,12 @@ function showInspector(
 function rebuildInspectorPages(fields) {
   inspectPages = [];
   const width = Math.max(180, $(".profile-content").clientWidth - 48);
-  const height = Math.max(38, $(".profile-content").clientHeight - 145);
+  const height = Math.max(
+    38,
+    $(".profile-content").clientHeight -
+      145 -
+      ($("#reshade-help").hidden ? 0 : 40),
+  );
   const length = Math.max(
     45,
     Math.min(210, Math.floor(width / 7) * Math.max(2, Math.floor(height / 17))),
@@ -173,6 +183,8 @@ function decorateIcons() {
     "tools-back": "chevron-left",
     "new-profile": "plus",
     "add-files": "plus",
+    "add-folders": "folder",
+    "browse-folder": "folder",
     browse: "upload",
     "apply-profile": "check",
     "edit-profile": "edit",
@@ -567,6 +579,7 @@ async function previewSources(next) {
   } else {
     const result = await api("preview_import", { sources: next });
     candidates = result.candidates;
+    recognition = await api("recognize_import", { preferred: "" });
     sources = next;
   }
   renderSources();
@@ -575,6 +588,8 @@ async function previewSources(next) {
 async function beginFiles(paths = [], profile = null) {
   await api("cancel_import");
   current = null;
+  targetExplicit = false;
+  recognition = null;
   editing = profile;
   sources = [];
   candidates = [];
@@ -591,8 +606,9 @@ async function beginFiles(paths = [], profile = null) {
     renderTargets(target?.id);
   }
 }
-async function chooseFiles() {
-  return (await tauri.dialog.open({ multiple: true, directory: false })) || [];
+async function chooseFiles(directory = false) {
+  const result = await tauri.dialog.open({ multiple: true, directory });
+  return typeof result === "string" ? [result] : result || [];
 }
 async function addSources(paths) {
   if (!paths?.length) return;
@@ -602,19 +618,34 @@ async function addSources(paths) {
     await previewSources([...new Set([...sources, ...paths])]);
   }
 }
-$("#new-profile").onclick = () =>
-  run(async () => {
-    await beginFiles();
-    await addSources(await chooseFiles());
-  });
+$("#new-profile").onclick = () => run(() => beginFiles());
 $("#browse").onclick = () =>
   run(async () => {
     await beginFiles();
     await addSources(await chooseFiles());
   });
+$("#browse-folder").onclick = () =>
+  run(async () => {
+    const paths = await chooseFiles(true);
+    if (paths.length) await beginFiles(paths);
+  });
+$("#add-folders").onclick = () =>
+  run(async () => addSources(await chooseFiles(true)));
 $("#add-files").onclick = () =>
   run(async () => addSources(await chooseFiles()));
 $("#continue-files").onclick = () => {
+  if (recognition?.ready) {
+    $("#continue-target").onclick();
+    return;
+  }
+  if (recognition?.files?.some((f) => f.reason?.includes("ReShade"))) {
+    showInspector(
+      recognition.files.filter((f) => !f.ready).map((f) => [f.name, f.reason]),
+      "files",
+      "Compatibilité ReShade",
+    );
+    return;
+  }
   view("target", "Destination du pack");
   controls();
 };
@@ -625,7 +656,9 @@ $("#continue-target").onclick = () => {
   $("#save-summary").textContent =
     candidates.length +
     " fichiers · " +
-    $("#target-game").selectedOptions[0].textContent +
+    (recognition?.ready
+      ? "Destinations détectées"
+      : $("#target-game").selectedOptions[0].textContent) +
     " · installation après Appliquer";
   $("#save-profile").textContent = editing ? "Enregistrer" : "Créer le profil";
   $("#profile-name").focus();
@@ -637,7 +670,7 @@ $("#profile-form").onsubmit = (e) => {
     const response = await api("save_package", {
       id: editing?.id || null,
       name: $("#profile-name").value,
-      installation: $("#target-game").value,
+      installation: targetExplicit ? $("#target-game").value : "",
     });
     state = response.state;
     sources = [];
@@ -701,6 +734,7 @@ $("#recover").onclick = () =>
     status("Fichiers récupérés");
   });
 $("#target-game").onchange = () => {
+  targetExplicit = true;
   backupOffer();
   controls();
 };
@@ -730,6 +764,7 @@ $("#locate-game").onclick = () =>
     const target = targets().find(
       (t) => t.root.toLowerCase() === base?.folder?.toLowerCase(),
     );
+    targetExplicit = true;
     renderTargets(target?.id);
   });
 async function backToList() {
@@ -779,6 +814,10 @@ async function navigateBack() {
   }
   await backToList();
 }
+$("#reshade-help").onclick = () =>
+  tauri.core
+    .invoke("open_official", { link: "reshade" })
+    .catch(() => status("Impossible d’ouvrir ReShade", true));
 $("#settings").onclick = () => {
   if (lastView === "settings" || lastView === "palettes") {
     returnFromSettings();

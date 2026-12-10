@@ -64,6 +64,19 @@ async function boot(page, mode = "normal") {
             }
             const r = args.request;
             window.requests.push(r);
+            if (r.action === "recognize_import" && mode === "reshade-error")
+              return {
+                ready: false,
+                files: [
+                  {
+                    name: "Layer.png",
+                    reason:
+                      "ReShade non détecté. Installez une version compatible et l’effet Layer.fx.",
+                  },
+                ],
+              };
+            if (r.action === "recognize_import" && mode === "auto")
+              return { ready: true, files: [] };
             if (r.action === "folder_base") {
               state.installations.push({
                 id: "game2",
@@ -579,7 +592,7 @@ test("brand artwork has no background and controls use vector icons", async ({
   await boot(page);
   await expect(page.locator("#settings svg use")).toHaveAttribute(
     "href",
-    "assets/icons.svg#settings",
+    "assets/settings.svg#settings",
   );
   const svg = await page.request.get(
     "http://127.0.0.1:3000/assets/modshift.svg",
@@ -646,4 +659,39 @@ test("another game can be located even when FiveM is already detected", async ({
   await assertNoScroll(page);
   await expect(page.locator("#continue-target")).toBeInViewport();
   await page.screenshot({ path: "artifacts/locate-game.png" });
+});
+
+test("folder selection uses the native multi-folder picker", async ({
+  page,
+}) => {
+  await boot(page);
+  await page.locator("#browse-folder").click();
+  await expect(page.locator("#source-count")).toHaveText("1 fichiers");
+  expect(await page.evaluate(() => window.nativeOptions[0])).toEqual({
+    directory: true,
+    multiple: true,
+  });
+});
+
+test("recognized inputs skip the generic game selection", async ({ page }) => {
+  await boot(page, "auto");
+  await newFiles(page);
+  await page.locator("#continue-files").click();
+  await expect(page.locator("#profile-form")).toBeVisible();
+  await expect(page.locator("#target-step")).toBeHidden();
+  await page.screenshot({ path: "artifacts/automatic-routing.png" });
+});
+
+test("missing ReShade is explicit without a game question or fake installation", async ({
+  page,
+}) => {
+  await boot(page, "reshade-error");
+  await page.setViewportSize({ width: 390, height: 350 });
+  await newFiles(page);
+  await page.locator("#continue-files").click();
+  await expect(page.locator("#file-inspector")).toBeVisible();
+  await expect(page.locator("#target-step")).toBeHidden();
+  await expect(page.locator("#reshade-help")).toBeVisible();
+  await assertNoScroll(page);
+  await page.screenshot({ path: "artifacts/reshade-required.png" });
 });

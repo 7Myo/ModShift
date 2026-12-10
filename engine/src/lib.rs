@@ -1,6 +1,7 @@
 mod baseline;
 mod catalog;
 mod clean;
+mod compat;
 mod desktop;
 mod detect;
 mod import;
@@ -253,13 +254,17 @@ impl Engine {
                 .as_ref()
                 .and_then(|id| self.state.profiles.iter().find(|p| &p.id == id))
                 .filter(|p| {
-                    p.entries.len() == self.state.managed.len()
-                        && p.entries.iter().all(|e| {
-                            e.destination
-                                .as_ref()
-                                .and_then(|d| self.state.managed.get(&d.key()))
-                                .is_some_and(|m| m.current == e.blob)
-                        })
+                    p.entries.iter().filter(|e| e.destination.is_some()).count()
+                        == self.state.managed.len()
+                        && p.entries
+                            .iter()
+                            .filter(|e| e.destination.is_some())
+                            .all(|e| {
+                                e.destination
+                                    .as_ref()
+                                    .and_then(|d| self.state.managed.get(&d.key()))
+                                    .is_some_and(|m| m.current == e.blob)
+                            })
                 })
                 .map(|p| p.id.clone()),
             profile_sizes: self
@@ -453,7 +458,13 @@ impl Engine {
         self.direct_approval = None;
         ensure!(
             !sources.iter().any(|source| {
-                paths::root(source).is_ok_and(|source| paths::overlap(&self.data, &source))
+                paths::root(source).is_ok_and(|source| {
+                    paths::overlap(&self.data, &source)
+                        && !self
+                            .editing_sources
+                            .as_ref()
+                            .is_some_and(|temp| source.starts_with(temp.path()))
+                })
             }),
             "Sélectionnez un fichier ou un dossier hors des données ModShift."
         );

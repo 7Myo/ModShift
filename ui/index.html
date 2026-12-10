@@ -87,7 +87,8 @@
           <div id="file-step" hidden>
             <p class="step-label">01 / FICHIERS</p>
             <div class="file-actions">
-              <button id="add-files">＋ Ajouter des fichiers</button
+              <button id="add-files">Fichiers</button
+              ><button id="add-folders">Dossiers</button
               ><span id="source-count" class="muted">Aucun fichier</span>
             </div>
             <div id="source-list"></div>
@@ -166,6 +167,9 @@
           <div id="file-inspector" hidden>
             <p id="inspector-label" class="step-label"></p>
             <p id="inspector-value"></p>
+            <button id="reshade-help" class="quiet" hidden>
+              Obtenir ReShade et ses effets
+            </button>
             <div class="page-nav">
               <button
                 id="inspect-prev"
@@ -228,8 +232,11 @@
           <p id="drop-subtitle">
             Déposez vos fichiers, même depuis plusieurs emplacements.
           </p>
-          <button id="browse">Choisir des fichiers</button
-          ><button id="undo" class="quiet" hidden>↶ Revenir en arrière</button
+          <div class="import-choices">
+            <button id="browse">Fichiers</button
+            ><button id="browse-folder">Dossiers</button>
+          </div>
+          <button id="undo" class="quiet" hidden>↶ Revenir en arrière</button
           ><button id="recover" class="quiet" hidden>
             Récupérer l’installation
           </button>

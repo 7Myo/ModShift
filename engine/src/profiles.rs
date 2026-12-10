@@ -186,7 +186,38 @@ impl Engine {
                 None
             };
             let (effect, evidence, confidence, resources) = describe(&relative, rule.as_ref());
-            let absolute = if saved.is_none() {
+            let layer = profile.kind == ProfileKind::Package
+                && profile.entries.iter().any(|e| {
+                    e.kind == "Calque ReShade"
+                        && e.destination
+                            .as_ref()
+                            .is_some_and(|d| d.relative == relative)
+                });
+            let (effect, evidence, confidence, resources) = if layer {
+                (
+                    "Image superposée via Layer.fx".into(),
+                    "Shader et chemins ReShade détectés à la création".into(),
+                    "Calque ReShade reconnu".into(),
+                    resources,
+                )
+            } else {
+                (effect, evidence, confidence, resources)
+            };
+            let document = crate::compat::documentation(&relative);
+            let (effect, evidence, confidence, resources) = if document {
+                (
+                    "Document conservé, non installé".into(),
+                    "Fichier d’accompagnement".into(),
+                    "Non déployé".into(),
+                    vec![],
+                )
+            } else {
+                (effect, evidence, confidence, resources)
+            };
+            let status = if document { "stored".into() } else { status };
+            let absolute = if document {
+                blob.clone().unwrap_or_default()
+            } else if saved.is_none() {
                 profile
                     .entries
                     .iter()
