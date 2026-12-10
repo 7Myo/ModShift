@@ -162,22 +162,43 @@ impl Engine {
         {
             return Ok(i.id.clone());
         }
-        for client in self
+        let client_hint = self
             .state
             .installations
             .iter()
-            .filter(|i| i.game == Game::FiveM)
-        {
+            .find(|i| i.game == Game::FiveM && i.id == preferred)
+            .map(|i| &i.root)
+            .or_else(|| {
+                selected.filter(|p| {
+                    self.state
+                        .installations
+                        .iter()
+                        .any(|i| i.game == Game::FiveM && paths::equivalent(p, &i.root))
+                })
+            });
+        let mut linked = Vec::new();
+        for client in self.state.installations.iter().filter(|i| {
+            i.game == Game::FiveM
+                && client_hint.is_none_or(|p| paths::equivalent(p, &i.root))
+                && detect::validate(&i.root).is_ok_and(|(game, root)| {
+                    game == Game::FiveM && paths::equivalent(&root, &i.root)
+                })
+        }) {
             if let Ok(ini) = read(&paths::target(&client.root, "CitizenFX.ini")?) {
                 if let Some(path) = get(&ini, "Game", "IVPath") {
                     if let Some(i) = unique
                         .iter()
                         .find(|i| paths::equivalent(&i.root, Path::new(path.trim_matches('"'))))
                     {
-                        return Ok(i.id.clone());
+                        if !linked.contains(&i.id) {
+                            linked.push(i.id.clone());
+                        }
                     }
                 }
             }
+        }
+        if linked.len() == 1 {
+            return Ok(linked.remove(0));
         }
         bail!(
             "{} installations possibles. Localisez ou sélectionnez la destination compatible.",

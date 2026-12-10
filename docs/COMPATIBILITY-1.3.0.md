@@ -13,3 +13,5 @@ Le support du calque vise ce contrat existant : configuration ReShade et bibliot
 Le runtime ReShade absent n’est pas installé automatiquement. Le site officiel a refusé les requêtes de ce cloud avec HTTP 403 ; aucune installation silencieuse non vérifiée n’est proposée et aucune restriction FiveM n’est contournée. Les presets seuls, shaders personnalisés, chemins de textures externes et ressources à insérer dans un RPF demandent encore une prise en charge dédiée. Aucun fichier importé n’est exécuté.
 
 Les tests synthétiques vérifient les copies réelles et leur annulation, un profil mixte FiveM/GTA audio, les racines de dossiers, l’édition des sources enregistrées et la préservation des réglages du preset. Ils ne remplacent pas un essai Windows avec le crosshair réel et la version ReShade de l’utilisateur.
+
+Si plusieurs GTA correspondent, ModShift privilégie une sélection explicite ou le lien IVPath du client FiveM sélectionné. Des liens concurrents restent ambigus : aucun premier résultat arbitraire n’est installé.

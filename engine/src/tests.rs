@@ -1432,6 +1432,15 @@ fn folder_citizen_routes_and_applies_with_audio_in_another_game() -> Result<()> 
         f.legacy.join("x64/audio/sfx/WEAPONS_PLAYER.rpf"),
         synthetic_rpf("original"),
     )?;
+    fs::create_dir_all(f.enhanced.join("x64/audio/sfx"))?;
+    fs::write(
+        f.enhanced.join("x64/audio/sfx/WEAPONS_PLAYER.rpf"),
+        synthetic_rpf("enhanced"),
+    )?;
+    fs::write(
+        f.fivem.join("CitizenFX.ini"),
+        format!("[Game]\nIVPath={}\n", f.legacy.display()),
+    )?;
     let sound = f.temp.path().join("WEAPONS_PLAYER.rpf");
     fs::write(&sound, synthetic_rpf("replacement"))?;
     f.engine.preview_import(&[dir, sound])?;
@@ -1456,6 +1465,18 @@ fn folder_citizen_routes_and_applies_with_audio_in_another_game() -> Result<()> 
         fs::read(f.legacy.join("x64/audio/sfx/WEAPONS_PLAYER.rpf"))?,
         synthetic_rpf("original")
     );
+    let other = f.temp.path().join("other/FiveM.app");
+    fs::create_dir_all(other.join("citizen"))?;
+    fs::write(
+        other.join("CitizenFX.ini"),
+        format!("[Game]\nIVPath={}\n", f.enhanced.display()),
+    )?;
+    f.engine.set_installation(None, &other)?;
+    f.engine.state.selected = None;
+    f.engine
+        .preview_import(&[f.temp.path().join("WEAPONS_PLAYER.rpf")])?;
+    assert_eq!(f.engine.recognize_import("")?["ready"], false);
+    assert_eq!(f.engine.recognize_import(&f.fivem_id)?["ready"], true);
     Ok(())
 }
 #[test]
