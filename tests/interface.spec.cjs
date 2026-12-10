@@ -523,7 +523,7 @@ test("appearance tiles show only skeletons and preferences persist", async ({
   page,
 }) => {
   await boot(page);
-  await page.locator("#settings").click();
+  await page.locator("body > header #settings").click();
   await page.locator("#appearance-choice").click();
   await expect(page.locator(".palette-tile")).toHaveCount(6);
   expect(
@@ -561,7 +561,7 @@ test("all palettes fit small settings and produce previews", async ({
     "Brume",
   ];
   for (let i = 0; i < names.length; i++) {
-    await page.locator("#settings").click();
+    await page.locator("body > header #settings").click();
     await page.locator("#appearance-choice").click();
     const group = i < 6 ? 0 : 1;
     if (group === 1 && (await page.locator("#palette-next").isEnabled()))
@@ -576,7 +576,7 @@ test("all palettes fit small settings and produce previews", async ({
       .locator("#palette-panel")
       .evaluate((e) => ({ content: e.scrollHeight, height: e.clientHeight }));
     expect(bounds.content).toBeLessThanOrEqual(bounds.height + 2);
-    await page.locator("#settings").click();
+    await page.locator("body > header #settings").click();
     await page.waitForTimeout(360);
     await page.screenshot({ path: `artifacts/palette-${i}.png` });
   }
@@ -586,10 +586,10 @@ test("settings preserve a draft and reduced motion preference", async ({
 }) => {
   await boot(page);
   await newFiles(page);
-  await page.locator("#settings").click();
+  await page.locator("body > header #settings").click();
   await page.locator("#motion-choice").click();
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
-  await page.locator("#settings").click();
+  await page.locator("body > header #settings").click();
   await expect(page.locator("#source-count")).toHaveText("2 fichiers");
   await page.reload();
   await page.waitForFunction(() => window.testDrop);
@@ -732,7 +732,7 @@ test("empty profiles center the action and populated profiles keep it beside the
 test("palette skeletons keep window proportions on a maximized display", async ({ page }) => {
   await boot(page);
   await page.setViewportSize({ width: 1720, height: 1080 });
-  await page.locator("#settings").click();
+  await page.locator("body > header #settings").click();
   await page.locator("#appearance-choice").click();
   const boxes = await page.locator(".palette-skeleton").evaluateAll(nodes => nodes.map(node => ({ width: node.clientWidth, height: node.clientHeight })));
   for (const box of boxes) {
@@ -741,4 +741,31 @@ test("palette skeletons keep window proportions on a maximized display", async (
   }
   await assertNoScroll(page);
   await page.screenshot({ path: "artifacts/palettes-large.png" });
+});
+
+test("palette previews reuse actual application components without visible text", async ({ page }) => {
+  await boot(page);
+  await page.locator("body > header #settings").click();
+  await page.locator("#appearance-choice").click();
+  const previews = await page.locator(".palette-skeleton").evaluateAll(nodes => nodes.map(node => {
+    const root = node.shadowRoot;
+    return {
+      stage: !!root.querySelector(".preview-stage"),
+      panels: root.querySelectorAll("#app > .glass").length,
+      importButton: !!root.querySelector(".import-choices button"),
+      icon: !!root.querySelector(".hero-icon svg"),
+      text: root.querySelector(".preview-stage").textContent.trim(),
+      styles: [...root.querySelectorAll("link")].map(link => link.getAttribute("href")),
+    };
+  }));
+  expect(previews).toHaveLength(6);
+  for (const preview of previews) {
+    expect(preview.panels).toBe(2);
+    expect(preview.importButton).toBe(true);
+    expect(preview.icon).toBe(true);
+    expect(preview.text).toBe("");
+    expect(preview.styles).toContain("style.css");
+  }
+  await page.locator("body > header #settings").click();
+  await expect(page.locator(".palette-skeleton")).toHaveCount(0);
 });
