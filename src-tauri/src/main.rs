@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod picker;
 mod updates;
 
 use modshift_engine::Engine;
@@ -258,6 +259,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             modshift,
+            picker::pick_sources,
             updates::check_updates,
             updates::install_update,
             native_material,

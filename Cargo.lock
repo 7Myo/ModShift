@@ -2158,7 +2158,7 @@ dependencies = [
 
 [[package]]
 name = "modshift"
-version = "1.4.1"
+version = "1.4.2"
 dependencies = [
  "anyhow",
  "modshift-engine",
@@ -2171,11 +2171,13 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "tempfile",
+ "windows 0.61.3",
+ "windows-core 0.61.2",
 ]
 
 [[package]]
 name = "modshift-engine"
-version = "1.4.1"
+version = "1.4.2"
 dependencies = [
  "anyhow",
  "flate2",
