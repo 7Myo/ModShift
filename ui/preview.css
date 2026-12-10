@@ -1,0 +1,46 @@
+:host {
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--ink);
+}
+.preview-stage {
+  width: 800px;
+  height: 600px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 22px;
+  transform-origin: top left;
+  font: 13px Inter, "Segoe UI", sans-serif;
+  color: var(--ink);
+  pointer-events: none;
+}
+.preview-stage * {
+  transition: none !important;
+  animation: none !important;
+}
+.redacted {
+  display: inline-block;
+  vertical-align: middle;
+  width: 100px;
+  height: 7px;
+  border-radius: 5px;
+  background: currentColor;
+  opacity: 0.35;
+}
+.brand .redacted {
+  width: 70px;
+  height: 5px;
+}
+h2 .redacted {
+  width: 200px;
+  height: 12px;
+}
+p .redacted {
+  width: 240px;
+  height: 6px;
+}
+.import-choices .redacted {
+  width: 60px;
+  height: 6px;
+}

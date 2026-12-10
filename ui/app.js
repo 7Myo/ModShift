@@ -247,8 +247,53 @@ function renderSettings() {
   $("#motion-choice").setAttribute("aria-pressed", String(appearance.motion()));
   decorateIcons();
 }
+const previewObserver = new ResizeObserver((entries) => {
+  for (const { target, contentRect } of entries) {
+    const stage = target.shadowRoot?.querySelector(".preview-stage");
+    if (stage) stage.style.transform = `scale(${contentRect.width / 800})`;
+  }
+});
+function applicationSkeleton(item) {
+  const host = document.createElement("span");
+  host.className = "palette-skeleton";
+  host.dataset.tone = item.tone === "system" ? document.documentElement.dataset.tone : item.tone;
+  host.setAttribute("aria-hidden", "true");
+  host.inert = true;
+  const shadow = host.attachShadow({ mode: "open" });
+  for (const href of ["style.css", "preview.css"]) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    shadow.append(link);
+  }
+  const stage = document.createElement("div");
+  stage.className = "preview-stage";
+  const header = $("header").cloneNode(true);
+  const app = $("#app").cloneNode(true);
+  app.className = "";
+  app.removeAttribute("aria-busy");
+  app.querySelector(".profile-content").remove();
+  app.querySelectorAll("[hidden]").forEach((node) => node.remove());
+  stage.append(header, app);
+  stage.querySelectorAll("[inert]").forEach((node) => node.inert = false);
+  stage.querySelectorAll("[disabled]").forEach((node) => node.disabled = false);
+  stage.querySelectorAll("[title]").forEach((node) => node.removeAttribute("title"));
+  const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
+  const texts = [];
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  for (const text of texts) {
+    if (!text.textContent.trim()) continue;
+    const bar = document.createElement("span");
+    bar.className = "redacted";
+    text.replaceWith(bar);
+  }
+  shadow.append(stage);
+  previewObserver.observe(host);
+  return host;
+}
 function renderPalettes() {
   const grid = $("#palette-grid");
+  previewObserver.disconnect();
   grid.replaceChildren();
   const palette = appearance.current();
   $("#palette-current").textContent = "Palette · " + palette.name;
@@ -262,15 +307,7 @@ function renderPalettes() {
     tile.title = item.name;
     tile.setAttribute("aria-label", item.name);
     tile.setAttribute("aria-pressed", String(item.id === palette.id));
-    const skeleton = document.createElement("span");
-    skeleton.className = "palette-skeleton";
-    skeleton.setAttribute("aria-hidden", "true");
-    for (const part of ["header", "capsule", "panel"]) {
-      const shape = document.createElement("span");
-      shape.className = "skeleton-" + part;
-      skeleton.append(shape);
-    }
-    tile.append(skeleton);
+    tile.append(applicationSkeleton(item));
     tile.onclick = () => {
       appearance.setPalette(item.id);
       renderPalettes();
@@ -349,6 +386,10 @@ async function run(task) {
   }
 }
 function view(name, title) {
+  if (name !== "palettes") {
+    previewObserver.disconnect();
+    $("#palette-grid").replaceChildren();
+  }
   lastView = name;
   for (const [id, key] of [
     ["profile-list", "list"],
