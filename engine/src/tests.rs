@@ -1178,7 +1178,7 @@ fn profile_inventory_uses_manifest_evidence_and_does_not_invent_effects_from_arc
     assert!(details["files"][0]["effect"]
         .as_str()
         .unwrap()
-        .contains("projectiles"));
+        .contains("Textures FiveM"));
     assert!(details["files"][0]["evidence"]
         .as_str()
         .unwrap()
@@ -1186,7 +1186,7 @@ fn profile_inventory_uses_manifest_evidence_and_does_not_invent_effects_from_arc
     assert!(details["files"][0]["confidence"]
         .as_str()
         .unwrap()
-        .contains("Probable"));
+        .is_empty());
     let generic = f.temp.path().join("generic");
     fs::create_dir(&generic)?;
     f.engine
@@ -1197,7 +1197,7 @@ fn profile_inventory_uses_manifest_evidence_and_does_not_invent_effects_from_arc
     f.engine.preview_import(&[ambiguous])?;
     f.engine.install_desktop(&id, false, false)?;
     let details = serde_json::to_value(f.engine.profile_details(&id)?)?;
-    assert_eq!(details["files"][0]["effect"], "Effet non identifié");
+    assert_eq!(details["files"][0]["effect"], "Archive RPF");
     assert!(details["files"][0]["absolute"]
         .as_str()
         .unwrap()

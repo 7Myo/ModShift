@@ -26,7 +26,7 @@ pub struct ProfileDetails {
 }
 
 fn describe(
-    relative: &str,
+    _relative: &str,
     rule: Option<&crate::catalog::Rule>,
 ) -> (String, String, String, Vec<String>) {
     let resources: Vec<_> = rule
@@ -37,58 +37,17 @@ fn describe(
                 .collect()
         })
         .unwrap_or_default();
-    let is_rpf = relative.to_lowercase().ends_with(".rpf");
-    let indicators = if resources.is_empty() && !is_rpf {
-        relative.to_lowercase()
+    let effect = rule
+        .map(|r| r.kind)
+        .unwrap_or("Format non identifié")
+        .to_owned();
+    let evidence = if resources.is_empty() {
+        "Format local"
     } else {
-        resources.join(" ").to_lowercase()
-    };
-    let effect = if indicators.contains("tracer") {
-        "Effets de projectiles probables"
-    } else if indicators.contains("blood") {
-        "Effets de sang probables"
-    } else if indicators.contains("weapon")
-        && (indicators.contains(".awc") || indicators.contains("audio"))
-    {
-        "Audio d’armes probable"
-    } else if indicators.contains("weapon")
-        && [".ydr", ".ydd", ".yft"]
-            .iter()
-            .any(|ext| indicators.contains(ext))
-    {
-        "Modèles d’armes — remplacement probable"
-    } else if indicators.contains("weapon") && indicators.contains(".ytd") {
-        "Textures d’armes probables"
-    } else {
-        match rule.map(|r| r.kind).unwrap_or("") {
-            "Audio" | "Audio FiveM" => "Ressources audio",
-            "Preset ReShade" => "Preset graphique ReShade",
-            "Effet visuel" => "Shader visuel",
-            "Texture" | "Textures FiveM" => "Ressources de textures",
-            "Ressource GTA" => "Modèle ou ressource GTA — effet non identifié",
-            "Code ou exécutable" => "Code ou plugin — effet non identifié",
-            "Ressource serveur" => "Ressource serveur FiveM",
-            _ => "Effet non identifié",
-        }
+        "Manifeste assembly.xml validé"
     }
     .to_owned();
-    let inferred = effect.contains("probable");
-    let confidence = if inferred {
-        "Probable, non confirmé en jeu"
-    } else if !resources.is_empty() {
-        "Ressources déclarées par le pack"
-    } else {
-        "Format identifié, effet précis non confirmé"
-    }
-    .to_owned();
-    let evidence = if !resources.is_empty() {
-        "Chemins cibles du manifeste assembly.xml validé"
-    } else if inferred {
-        "Indice dans le chemin fourni ; le nom seul ne prouve pas l’effet"
-    } else {
-        "Analyse locale du format ; aucune exécution du fichier"
-    }
-    .to_owned();
+    let confidence = String::new();
     (effect, evidence, confidence, resources)
 }
 
