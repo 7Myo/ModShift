@@ -75,3 +75,5 @@ Les tests d’interface vérifient le bouton unique avec un résultat mixte simu
 ## 1.4.3
 
 32 tests d’interface passent, dont la vérification des vrais panneaux, du bouton d’importation, des icônes, de la feuille de style partagée et de l’absence de texte dans les miniatures HTML isolées. Les 4 tests concernés ont aussi été relancés après le réglage final des tons clairs/sombres et de la taille des miniatures. Compilation croisée Windows vérifiée. Aucune image de capture ne sert d’aperçu dans les paramètres.
+
+Le raffinement final 1.4.3 vérifie le remplissage intégral des cartes et le layout adaptatif à 900 × 350, 800 × 600 et 1720 × 1080. Les quatre tests des palettes passent après cette modification.

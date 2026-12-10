@@ -119,3 +119,5 @@ Le bouton **Parcourir**, puis **Ajouter des éléments** dans le profil, ouvre u
 ![Sans profil](docs/screenshots/v1.4.3/empty-profiles-large.png)
 
 Les aperçus des palettes sont des miniatures HTML des vrais composants de ModShift, avec la même feuille de style. Les textes deviennent des traits neutres ; les icônes, capsules, panneaux et boutons restent ceux de l’application. Aucun screenshot n’est utilisé comme aperçu dans les paramètres. Les miniatures sont isolées, inertes et ne déclenchent aucune action.
+
+Les squelettes remplissent toute leur carte de couleur et adaptent le vrai layout à ses dimensions, avec des contours nets et des ombres discrètes.
