@@ -186,8 +186,7 @@ impl Engine {
         }) {
             if let Ok(ini) = read(&paths::target(&client.root, "CitizenFX.ini")?) {
                 if let Some(path) = get(&ini, "Game", "IVPath") {
-                    let Ok(linked_root) = fs::canonicalize(Path::new(path.trim_matches('"')))
-                    else {
+                    let Ok(linked_root) = paths::root(Path::new(path.trim_matches('"'))) else {
                         continue;
                     };
                     if let Some(i) = unique

@@ -1444,7 +1444,8 @@ fn folder_citizen_routes_and_applies_with_audio_in_another_game() -> Result<()> 
     let sound = f.temp.path().join("WEAPONS_PLAYER.rpf");
     fs::write(&sound, synthetic_rpf("replacement"))?;
     f.engine.preview_import(&[dir, sound])?;
-    assert_eq!(f.engine.recognize_import("")?["ready"], true);
+    let recognized = f.engine.recognize_import("")?;
+    assert_eq!(recognized["ready"], true, "{recognized:#}");
     let id = f.engine.save_package(None, "Mix", "")?;
     assert!(!f
         .fivem
