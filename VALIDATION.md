@@ -65,3 +65,9 @@ Le dernier scénario vérifie la localisation d’un autre jeu alors que FiveM e
 ## 1.4.0
 
 62 tests moteur locaux et un contrôle croisé Windows vérifient les transactions et les nouveaux scénarios ReShade : staging sans écriture de jeu, installation des octets embarqués, édition, réouverture, annulation, dépendance modifiée, configuration partielle, mode GPU incompatible et PNG invalide. 29 tests UI retirent les anciens rôles prédits et vérifient l’application directe quand seuls des ajouts sont prévus ; les remplacements gardent leur confirmation. Voir docs/COMPATIBILITY-1.4.0.md pour la provenance et les limites des essais de jeu.
+
+## 1.4.2
+
+Le sélecteur Windows commun utilise IFileOpenDialog, avec sélection mixte via GetSelectedItems et le bouton natif Ajouter la sélection. La compilation croisée vérifie les interfaces COM, les événements, la libération mémoire et le shell. L’interaction native Windows n’a pas été exécutée dans le cloud. Le repli non Windows sélectionne les fichiers ; les dossiers peuvent être déposés.
+
+Les tests d’interface vérifient le bouton unique avec un résultat mixte simulé, le centrage sans profil à 1720 × 1080, l’action près de la liste remplie, les proportions des miniatures en plein écran et la mise en page sans défilement aux différentes tailles.

@@ -1,12 +1,12 @@
-# ModShift 1.4.1
+# ModShift 1.4.2
 
 Une fenêtre de 800 × 600 au lancement, centrée et redimensionnable. Deux panneaux. Créez des packs de fichiers, puis appliquez-les à votre jeu.
 
-**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.4.1/ModShift_1.4.1_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.4.1) · [GitHub de 7Myo](https://github.com/7Myo)
+**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.4.2/ModShift_1.4.2_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.4.2) · [GitHub de 7Myo](https://github.com/7Myo)
 
 ![Fenêtre 800 × 600](docs/screenshots/v1.4.1/window-800x600.png)
 
-[Galerie de captures actualisées](docs/screenshots/v1.4.0/README.md).
+[Galerie de captures actualisées](docs/screenshots/v1.4.2/README.md).
 
 ## Créer un profil
 
@@ -80,9 +80,9 @@ La sélection s’applique immédiatement et reste enregistrée après redémarr
 
 La police Inter est embarquée localement sous [licence OFL](ui/assets/fonts/OFL.txt), sans requête vers un service de polices. Les icônes de commande sont des SVG cohérents. Le logo garde ses deux formes sur fond transparent, y compris les ressources d’icône générées pour l’application.
 
-![Miniatures de palettes](docs/screenshots/v1.4.0/appearance-palettes-1.png)
+![Miniatures de palettes](docs/screenshots/v1.4.2/appearance-palettes-1.png)
 
-![Palettes colorées](docs/screenshots/v1.4.0/appearance-palettes-2.png)
+![Palettes colorées](docs/screenshots/v1.4.2/appearance-palettes-2.png)
 
 Les erreurs détaillées s’ouvrent dans leur propre vue paginée. Le bouton Retour conserve les fichiers et le nom du profil ; le formulaire n’est pas comprimé par un long message d’erreur.
 
@@ -109,3 +109,11 @@ Le nom, les indices de transparence et le décodage du PNG contribuent à reconn
 Cette automatisation vise FiveM Legacy. Elle ne modifie aucun acquittement de compatibilité FiveM et refuse le mode GPU NUI en processus lorsqu’il est déclaré dans CitizenFX.ini. Des réglages externes et restrictions du client peuvent encore empêcher le chargement : la copie validée ne constitue pas un essai du rendu en jeu. Aucun essai interactif Windows/GTA/FiveM n’a été réalisé dans ce cloud. Les ressources internes de RPF nécessitent toujours un conteneur préparé ; OpenIV n’est pas automatisé.
 
 La version 1.3.1 utilise le logo ModShift pour l’icône du programme d’installation Windows.
+
+### Sélection des fichiers et dossiers
+
+Le bouton **Parcourir**, puis **Ajouter des éléments** dans le profil, ouvre un sélecteur commun sous Windows. Sélectionnez fichiers et dossiers avec Ctrl/Maj, puis cliquez sur **Ajouter la sélection** dans cette fenêtre. Vous pouvez répéter l’opération depuis plusieurs emplacements. Sans profil, **Créer un profil** est centré ; avec des profils, **Nouveau profil** reste près de la liste. Les miniatures des palettes gardent leur proportion en plein écran. Sur les autres systèmes, le sélecteur de repli choisit des fichiers ; le dépôt de dossiers reste disponible.
+
+![Palettes en grand format](docs/screenshots/v1.4.2/palettes-large.png)
+
+![Sans profil](docs/screenshots/v1.4.2/empty-profiles-large.png)

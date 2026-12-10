@@ -1,5 +1,10 @@
 # Historique
 
+## 1.4.2 — Profils et sélecteur commun
+- Action de création centrée sans profil et rapprochée de la liste lorsqu’elle est remplie.
+- Un seul bouton et sélecteur Windows natif commun pour fichiers et dossiers.
+- Miniatures de palettes proportionnées même dans une fenêtre maximisée.
+
 ## 1.4.1 — Fenêtre plus confortable
 - Ouverture centrée en 800 × 600 pixels logiques au lieu de 540 × 460.
 - Redimensionnement et disposition à deux panneaux conservés.
