@@ -1,6 +1,12 @@
 # Historique
 
-## 1.4.3 — Aperçus réels sans texte
+## 1.5.0 — Nettoyage des caches FiveM
+- Option dédiée dans les paramètres, avec taille des caches et confirmation.
+- Avertissement sur le retéléchargement des ressources et les ralentissements possibles.
+- Protection des fichiers du jeu, des réglages, des mods et des profils.
+- Contrôle du jeu fermé, des liens et des changements intervenus après l’aperçu.
+
+## 1.4.3 — Amélioration des thèmes
 - Miniatures HTML des vrais composants de l’application et feuille de style partagée.
 - Textes remplacés par des traits neutres ; vrais panneaux, capsules, icônes et boutons.
 - Isolation des aperçus et libération à la fermeture des palettes.

@@ -1,12 +1,12 @@
-# ModShift 1.4.3
+# ModShift 1.5.0
 
 Une fenêtre de 800 × 600 au lancement, centrée et redimensionnable. Deux panneaux. Créez des packs de fichiers, puis appliquez-les à votre jeu.
 
-**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.4.3/ModShift_1.4.3_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.4.3) · [GitHub de 7Myo](https://github.com/7Myo)
+**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.5.0/ModShift_1.5.0_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.5.0) · [GitHub de 7Myo](https://github.com/7Myo)
 
 ![Fenêtre 800 × 600](docs/screenshots/v1.4.3/no-scroll-files-800.png)
 
-[Galerie de captures actualisées](docs/screenshots/v1.4.3/README.md).
+[Galerie de captures actualisées](docs/screenshots/v1.5.0/README.md).
 
 ## Créer un profil
 
@@ -121,3 +121,15 @@ Le bouton **Parcourir**, puis **Ajouter des éléments** dans le profil, ouvre u
 Les aperçus des palettes sont des miniatures HTML des vrais composants de ModShift, avec la même feuille de style. Les textes deviennent des traits neutres ; les icônes, capsules, panneaux et boutons restent ceux de l’application. Aucun screenshot n’est utilisé comme aperçu dans les paramètres. Les miniatures sont isolées, inertes et ne déclenchent aucune action.
 
 Les squelettes remplissent toute leur carte de couleur et adaptent le vrai layout à ses dimensions, avec des contours nets et des ombres discrètes.
+
+## Vider les caches FiveM
+
+Dans **Paramètres → Vider les caches FiveM**, choisissez le client si plusieurs sont installés, vérifiez la taille, puis confirmez. Fermez FiveM et GTA V avant le nettoyage. Si FiveM n’a pas été détecté, le bouton **Localiser FiveM** permet de choisir son dossier.
+
+Cette option vise les problèmes liés à des ressources en cache, sans garantir un gain de FPS ou de fluidité. FiveM devra retélécharger et recharger les ressources nécessaires aux prochaines connexions : les chargements peuvent être plus longs et les textures apparaître en retard, avec des saccades temporaires. Une connexion Internet et les ressources du serveur seront nécessaires. Les caches servent justement à accélérer les chargements ; leur suppression régulière n’est pas une optimisation à faire systématiquement.
+
+Seuls `FiveM.app/data/cache`, `data/server-cache` et `data/server-cache-priv` sont vidés. `data/cache/game`, `data/game-storage`, `data/nui-storage`, les réglages, les mods et les profils sont conservés. Les liens et les fichiers gérés par un profil bloquent le nettoyage. La suppression des caches est définitive et ne remplace pas l’annulation du dernier profil. Si un fichier est verrouillé et que le nettoyage s’interrompt, les fichiers déjà supprimés sont signalés ; actualisez l’aperçu pour réessayer.
+
+[Sources et précautions](docs/FIVEM-CACHE.md).
+
+![Nettoyage des caches](docs/screenshots/v1.5.0/cache-warning-800.png)
