@@ -142,9 +142,22 @@
               <span>Animations réduites</span
               ><span id="motion-state" class="muted"></span>
             </button>
+            <button id="cache-choice" class="setting-row"><span>Vider les caches FiveM</span><span class="row-arrow">›</span></button>
             <p class="muted settings-note">
               La réduction des animations du système est toujours respectée.
             </p>
+          </div>
+          <div id="cache-target-panel" hidden>
+            <p class="muted">Choisissez l’installation FiveM à nettoyer.</p>
+            <select id="cache-target" aria-label="Installation FiveM"></select>
+            <button id="cache-locate" class="quiet">Localiser FiveM</button>
+            <div class="form-actions"><button id="cache-target-cancel" class="quiet">Retour</button><button id="cache-preview" class="primary">Continuer</button></div>
+          </div>
+          <div id="cache-panel" hidden>
+            <p id="cache-size" class="muted"></p>
+            <p id="cache-warning">FiveM et GTA V doivent être fermés. Au redémarrage : ressources à retélécharger, chargements plus longs, textures tardives et saccades possibles. La fluidité n’est pas garantie.</p>
+            <p class="muted cache-scope">Suppression définitive. Mods, réglages et profils conservés.</p>
+            <div class="form-actions"><button id="cache-cancel" class="quiet">Annuler</button><button id="cache-refresh" class="quiet">Actualiser</button><button id="cache-confirm" class="danger">Vider les caches</button></div>
           </div>
           <div id="palette-panel" hidden>
             <p id="palette-current" class="muted"></p>

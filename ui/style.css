@@ -1456,3 +1456,21 @@ button.danger,
 .profile-content:not(.profiles-empty):has(#profile-list:not([hidden])) #profile-list {
   order: 1;
 }
+
+#cache-panel, #cache-target-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+  overflow: hidden;
+}
+#cache-panel p, #cache-target-panel p { font-size: 12px; line-height: 1.4; }
+#cache-panel .cache-scope { font-size: 11px; }
+#cache-panel .form-actions, #cache-target-panel .form-actions { margin-top: auto; }
+@media (max-height: 400px) {
+  #cache-panel { gap: 4px; }
+  #cache-panel p { font-size: 11px; line-height: 1.35; }
+  #cache-panel .form-actions { gap: 4px; }
+  #cache-panel .form-actions button { padding: 7px 9px; font-size: 11px; }
+}

@@ -1,6 +1,8 @@
 "use strict";
 const $ = (s) => document.querySelector(s);
 const tauri = window.__TAURI__;
+let cachePlan = null,
+  cacheInstallation = null;
 let recognition = null,
   targetExplicit = false;
 let state,
@@ -190,6 +192,8 @@ function decorateIcons() {
     undo: "undo",
     recover: "refresh",
     "app-update": "refresh",
+    "cache-refresh": "refresh",
+    "cache-confirm": "trash",
     "continue-files": "chevron-right",
     "continue-target": "chevron-right",
     "back-sources": "chevron-left",
@@ -360,6 +364,8 @@ function controls() {
   $("#continue-files").disabled = busy || !candidates.length || state?.pending;
   $("#continue-target").disabled =
     busy || !$("#target-game").value || state?.pending;
+  $("#cache-confirm").disabled = busy || state?.pending || !cachePlan?.files;
+  $("#cache-preview").disabled = busy || state?.pending || !$("#cache-target").value;
   decorateIcons();
 }
 async function run(task) {
@@ -409,6 +415,8 @@ function view(name, title) {
     ["restore-preview", "apply"],
     ["settings-panel", "settings"],
     ["palette-panel", "palettes"],
+    ["cache-target-panel", "cache-target"],
+    ["cache-panel", "cache"],
   ])
     $("#" + id).hidden = name !== key;
   $("#new-profile").hidden = name !== "list";
@@ -808,6 +816,10 @@ async function backToList() {
   view("list", "Mes profils");
 }
 async function navigateBack() {
+  if (lastView === "cache" || lastView === "cache-target") {
+    cacheSettings();
+    return;
+  }
   if (lastView === "settings") {
     returnFromSettings();
     return;
@@ -824,7 +836,9 @@ async function navigateBack() {
         ? current?.name || "Profil"
         : inspectReturn === "apply"
           ? "Appliquer le profil"
-          : "Nouveau profil",
+          : inspectReturn === "cache" || inspectReturn === "cache-target"
+            ? "Vider les caches"
+            : inspectReturn === "settings" ? "Paramètres" : "Nouveau profil",
     );
     return;
   }
@@ -864,6 +878,66 @@ $("#settings").onclick = () => {
   manage(true);
   renderSettings();
 };
+function cacheSettings() {
+  cachePlan = null;
+  view("settings", "Paramètres");
+  renderSettings();
+}
+function cacheTargets() {
+  const select = $("#cache-target");
+  select.replaceChildren();
+  for (const installation of targets().filter((t) => t.game === "five_m")) {
+    const option = document.createElement("option");
+    option.value = installation.id;
+    option.textContent = installation.root;
+    select.append(option);
+  }
+  view("cache-target", "Vider les caches");
+  controls();
+}
+async function previewCaches(id) {
+  cachePlan = null;
+  cacheInstallation = id;
+  const preview = await api("preview_caches", { installation: id });
+  cachePlan = preview;
+  $("#cache-size").textContent = preview.files
+    ? `${preview.files.toLocaleString("fr-FR")} fichiers · ${(preview.bytes / 1048576).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`
+    : "Les caches sont déjà vides.";
+  $("#cache-size").title = preview.root;
+  view("cache", "Vider les caches");
+}
+$("#cache-choice").onclick = () => run(async () => {
+  cachePlan = null;
+  const clients = targets().filter((t) => t.game === "five_m");
+  const selected = clients.find((t) => t.root.toLowerCase() === active()?.folder?.toLowerCase());
+  if (selected || clients.length === 1) await previewCaches((selected || clients[0]).id);
+  else cacheTargets();
+});
+$("#cache-preview").onclick = () => run(() => previewCaches($("#cache-target").value));
+$("#cache-refresh").onclick = () => run(() => previewCaches(cacheInstallation));
+$("#cache-confirm").onclick = () => run(async () => {
+  if (!cachePlan?.files) return;
+  const token = cachePlan.token;
+  cachePlan = null;
+  $("#cache-size").textContent = "Nettoyage en cours…";
+  try {
+    const result = await api("clear_caches", { token });
+    cacheSettings();
+    status(`Caches vidés · ${result.files.toLocaleString("fr-FR")} fichiers supprimés`);
+  } catch (error) {
+    $("#cache-size").textContent = "Nettoyage interrompu. Actualisez l’aperçu.";
+    throw error;
+  }
+});
+$("#cache-cancel").onclick = cacheSettings;
+$("#cache-target-cancel").onclick = cacheSettings;
+$("#cache-locate").onclick = () => run(async () => {
+  const folder = await tauri.dialog.open({ directory: true, multiple: false });
+  if (!folder) return;
+  const result = await api("locate_cache_installation", { folder });
+  state = result.state;
+  await previewCaches(result.id);
+});
 $("#appearance-choice").onclick = () => {
   view("palettes", "Apparence");
   palettePage = Math.floor(
