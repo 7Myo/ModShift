@@ -14,6 +14,15 @@ use tauri_plugin_opener::OpenerExt;
 #[serde(tag = "action", rename_all = "snake_case")]
 enum Request {
     Snapshot,
+    LocateCacheInstallation {
+        folder: PathBuf,
+    },
+    PreviewCaches {
+        installation: String,
+    },
+    ClearCaches {
+        token: String,
+    },
     RecognizeImport {
         preferred: String,
     },
@@ -88,6 +97,15 @@ enum Request {
 fn dispatch(engine: &mut Engine, request: Request) -> anyhow::Result<Value> {
     match request {
         Request::Snapshot => {}
+        Request::LocateCacheInstallation { folder } => {
+            return Ok(
+                json!({"id":engine.locate_cache_installation(&folder)?,"state":engine.snapshot()}),
+            )
+        }
+        Request::PreviewCaches { installation } => {
+            return Ok(json!(engine.preview_caches(&installation)?))
+        }
+        Request::ClearCaches { token } => return Ok(json!(engine.clear_caches(&token)?)),
         Request::RecognizeImport { preferred } => return engine.recognize_import(&preferred),
         Request::SavePackage {
             id,

@@ -1,4 +1,5 @@
 mod baseline;
+mod cache;
 mod catalog;
 mod clean;
 mod compat;
@@ -24,6 +25,7 @@ use std::{
 use tempfile::NamedTempFile;
 use uuid::Uuid;
 
+pub use cache::{CachePreview, CacheResult};
 pub use clean::{CleanPreview, Finding};
 use transaction::{Journal, Managed};
 
@@ -170,6 +172,7 @@ pub struct Engine {
     draft: Option<Draft>,
     direct_approval: Option<Vec<(PathBuf, Option<String>)>>,
     clean: Option<clean::CleanPlan>,
+    cache_plan: Option<cache::CachePlan>,
     base_plan: Option<baseline::RestorePlan>,
     package_plan: Option<packages::PackagePlan>,
     editing_sources: Option<tempfile::TempDir>,
@@ -225,6 +228,7 @@ impl Engine {
             draft: None,
             direct_approval: None,
             clean: None,
+            cache_plan: None,
             base_plan: None,
             package_plan: None,
             editing_sources: None,
