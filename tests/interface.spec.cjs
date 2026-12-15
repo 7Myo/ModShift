@@ -28,6 +28,10 @@ async function boot(page, mode = "normal") {
             : [{ id: "game", game: "five_m", root: "C:\\FiveM.app" }],
         profile_sizes: { pack: 2 },
       };
+      if (mode === "cache-multi") state.installations = [
+        { id: "one", game: "five_m", root: "C:\\First\\FiveM.app" },
+        { id: "two", game: "five_m", root: "D:\\Second\\FiveM.app" },
+      ];
       if (mode === "empty") state.profiles = [state.profiles[0]];
       if (mode === "xss")
         state.profiles[1].name = '<img src=x onerror="window.injected=true">';
@@ -68,6 +72,15 @@ async function boot(page, mode = "normal") {
             }
             const r = args.request;
             window.requests.push(r);
+            if (r.action === "preview_caches") return { token: "cache-token", root: "C:\\FiveM.app", files: mode === "cache-empty" ? 0 : 3, bytes: 1048576 };
+            if (r.action === "clear_caches") {
+              if (mode === "cache-error") throw new Error("Nettoyage interrompu : fichier verrouillé. Actualisez l’aperçu.");
+              return { files: 3, bytes: 1048576 };
+            }
+            if (r.action === "locate_cache_installation") {
+              state.installations.push({ id: "located", game: "five_m", root: r.folder });
+              return { id: "located", state };
+            }
             if (r.action === "recognize_import" && mode === "reshade-error")
               return {
                 ready: false,
@@ -442,7 +455,7 @@ async function assertNoScroll(page) {
   const problems = await page.evaluate(() =>
     Array.from(
       document.querySelectorAll(
-        ".profile-content,#profile-tools,#file-step,#target-step,#profile-form,#file-inspector,#restore-preview,.page-items",
+        ".profile-content,#profile-tools,#file-step,#target-step,#profile-form,#file-inspector,#restore-preview,#cache-panel,#cache-target-panel,.page-items",
       ),
     )
       .filter(
@@ -777,4 +790,72 @@ test("palette previews reuse actual application components without visible text"
   }
   await page.locator("body > header #settings").click();
   await expect(page.locator(".palette-skeleton")).toHaveCount(0);
+});
+
+async function openCacheSettings(page, mode = "normal") {
+  await boot(page, mode);
+  await page.locator("body > header #settings").click();
+  await page.locator("#cache-choice").click();
+}
+
+test("cache clearing explains rebuilding and requires confirmation", async ({ page }) => {
+  await boot(page);
+  await page.locator("body > header #settings").click();
+  await page.waitForTimeout(380);
+  await page.screenshot({ path: "artifacts/cache-settings.png" });
+  await page.locator("#cache-choice").click();
+  await expect(page.locator("#cache-warning")).toContainText("textures tardives");
+  await expect(page.locator("#cache-warning")).toContainText("n’est pas garantie");
+  expect(await page.evaluate(() => window.requests.some(r => r.action === "clear_caches"))).toBe(false);
+  for (const [width, height] of [[800, 600], [390, 350]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(380);
+    await assertNoScroll(page);
+    await expect(page.locator("#cache-confirm")).toBeInViewport();
+    await page.screenshot({ path: `artifacts/cache-warning-${width}.png` });
+  }
+  await page.locator("#cache-confirm").click();
+  await expect(page.locator("#status")).toContainText("3 fichiers supprimés");
+  expect(await page.evaluate(() => window.requests.filter(r => r.action === "clear_caches").length)).toBe(1);
+});
+
+test("cache clearing can be cancelled and empty caches cannot be cleared", async ({ page }) => {
+  await openCacheSettings(page);
+  await page.locator("#cache-cancel").click();
+  expect(await page.evaluate(() => window.requests.some(r => r.action === "clear_caches"))).toBe(false);
+  await openCacheSettings(page, "cache-empty");
+  await expect(page.locator("#cache-confirm")).toBeDisabled();
+  await expect(page.locator("#cache-size")).toContainText("déjà vides");
+});
+
+test("cache clearing errors remain visible and allow a fresh preview", async ({ page }) => {
+  await openCacheSettings(page, "cache-error");
+  await page.locator("#cache-confirm").click();
+  await expect(page.locator("#inspector-value")).toContainText("verrouillé");
+  await page.waitForTimeout(1100);
+  await expect(page.locator("#inspector-value")).toBeVisible();
+  await page.locator("#tools-back").click();
+  await expect(page.locator("#cache-confirm")).toBeDisabled();
+  await page.locator("#cache-refresh").click();
+  await expect(page.locator("#cache-confirm")).toBeEnabled();
+});
+
+test("cache settings require a destination when several FiveM clients exist", async ({ page }) => {
+  await openCacheSettings(page, "cache-multi");
+  await page.setViewportSize({ width: 390, height: 350 });
+  await page.waitForTimeout(380);
+  await assertNoScroll(page);
+  await expect(page.locator("#cache-target-panel")).toBeVisible();
+  expect(await page.evaluate(() => window.requests.some(r => r.action === "preview_caches"))).toBe(false);
+  await page.locator("#cache-target").selectOption("two");
+  await page.locator("#cache-preview").click();
+  expect(await page.evaluate(() => window.requests.find(r => r.action === "preview_caches").installation)).toBe("two");
+});
+
+test("cache settings can locate FiveM without creating a profile", async ({ page }) => {
+  await openCacheSettings(page, "no-game");
+  await expect(page.locator("#cache-preview")).toBeDisabled();
+  await page.locator("#cache-locate").click();
+  await expect(page.locator("#cache-panel")).toBeVisible();
+  expect(await page.evaluate(() => window.requests.some(r => r.action === "save_package"))).toBe(false);
 });
