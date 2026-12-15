@@ -1722,3 +1722,198 @@ fn multiple_layers_collide_before_writes_and_unknown_layer_is_preserved() -> Res
     assert_eq!(fs::read(shader)?, b"custom incompatible shader");
     Ok(())
 }
+
+#[test]
+fn cache_cleanup_only_removes_confirmed_temporary_files_and_preserves_state() -> Result<()> {
+    let mut f = Fixture::new()?;
+    for path in [
+        "data/cache/a.bin",
+        "data/server-cache/db/b.bin",
+        "data/server-cache-priv/c.bin",
+        "data/cache/game/base.rpf",
+        "data/game-storage/base.rpf",
+        "data/nui-storage/cookies",
+        "citizen/base.dat",
+        "mods/custom.rpf",
+        "CitizenFX.ini",
+    ] {
+        let path = f.fivem.join(path);
+        fs::create_dir_all(path.parent().unwrap())?;
+        fs::write(path, b"keep or remove")?;
+    }
+    let state = fs::read(f.data.join("state.json"))?;
+    let preview = serde_json::to_value(f.engine.preview_caches(&f.fivem_id)?)?;
+    assert_eq!(preview["files"], 3);
+    assert!(f.fivem.join("data/cache/a.bin").exists());
+    let token = preview["token"].as_str().unwrap();
+    let result = serde_json::to_value(f.engine.clear_caches(token)?)?;
+    assert_eq!(result["files"], 3);
+    for path in [
+        "data/cache/game/base.rpf",
+        "data/game-storage/base.rpf",
+        "data/nui-storage/cookies",
+        "citizen/base.dat",
+        "mods/custom.rpf",
+        "CitizenFX.ini",
+    ] {
+        assert_eq!(fs::read(f.fivem.join(path))?, b"keep or remove");
+    }
+    assert_eq!(fs::read(f.data.join("state.json"))?, state);
+    assert!(f.engine.clear_caches(token).is_err());
+    assert_eq!(
+        serde_json::to_value(f.engine.preview_caches(&f.fivem_id)?)?["files"],
+        0
+    );
+    Ok(())
+}
+
+#[test]
+fn cache_cleanup_rejects_stale_preview_and_other_games_without_deleting() -> Result<()> {
+    let mut f = Fixture::new()?;
+    fs::create_dir_all(f.fivem.join("data/cache"))?;
+    let file = f.fivem.join("data/cache/a.bin");
+    fs::write(&file, b"old")?;
+    assert!(f.engine.preview_caches(&f.legacy_id).is_err());
+    let p = serde_json::to_value(f.engine.preview_caches(&f.fivem_id)?)?;
+    fs::write(&file, b"changed")?;
+    assert!(f.engine.clear_caches(p["token"].as_str().unwrap()).is_err());
+    assert_eq!(fs::read(&file)?, b"changed");
+    let p = serde_json::to_value(f.engine.preview_caches(&f.fivem_id)?)?;
+    fs::write(f.fivem.join("data/cache/new.bin"), b"new")?;
+    assert!(f.engine.clear_caches(p["token"].as_str().unwrap()).is_err());
+    assert!(file.exists());
+    Ok(())
+}
+
+#[test]
+fn cache_cleanup_protects_profile_destinations_and_modshift_data() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let cache = f.fivem.join("data/cache");
+    fs::create_dir_all(&cache)?;
+    fs::write(cache.join("keep.bin"), b"personal")?;
+    f.engine
+        .edit_profile(None, "Protected", Some(&cache), false)?;
+    assert!(f.engine.preview_caches(&f.fivem_id).is_err());
+    assert!(cache.join("keep.bin").exists());
+    drop(f.engine);
+    let mut nested = Engine::open(&cache.join("ModShift"))?;
+    nested.state.installations.push(Installation {
+        id: "client".into(),
+        game: Game::FiveM,
+        root: paths::root(&f.fivem)?,
+    });
+    let id = "client".to_owned();
+    assert!(nested.preview_caches(&id).is_err());
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn cache_cleanup_refuses_links_including_links_added_after_preview() -> Result<()> {
+    use std::os::unix::fs::symlink;
+    let mut f = Fixture::new()?;
+    fs::create_dir_all(f.fivem.join("data/cache"))?;
+    fs::write(f.fivem.join("data/cache/a.bin"), b"cache")?;
+    let outside = f.temp.path().join("outside");
+    fs::write(&outside, b"personal")?;
+    let p = serde_json::to_value(f.engine.preview_caches(&f.fivem_id)?)?;
+    symlink(&outside, f.fivem.join("data/cache/link"))?;
+    assert!(f.engine.clear_caches(p["token"].as_str().unwrap()).is_err());
+    assert!(f.engine.preview_caches(&f.fivem_id).is_err());
+    assert_eq!(fs::read(&outside)?, b"personal");
+    assert!(f.fivem.join("data/cache/a.bin").exists());
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn cache_cleanup_reports_locked_files_without_touching_game_data() -> Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut f = Fixture::new()?;
+    fs::create_dir_all(f.fivem.join("data/cache"))?;
+    let file = f.fivem.join("data/cache/a.bin");
+    fs::write(&file, b"locked")?;
+    let p = serde_json::to_value(f.engine.preview_caches(&f.fivem_id)?)?;
+    let lock = OpenOptions::new().read(true).share_mode(0).open(&file)?;
+    assert!(f.engine.clear_caches(p["token"].as_str().unwrap()).is_err());
+    drop(lock);
+    assert_eq!(fs::read(file)?, b"locked");
+    Ok(())
+}
+
+#[test]
+fn cache_cleanup_requires_valid_confirmation_and_preserves_managed_files() -> Result<()> {
+    let mut f = Fixture::new()?;
+    fs::create_dir_all(f.fivem.join("data/cache"))?;
+    let file = f.fivem.join("data/cache/a.bin");
+    fs::write(&file, b"managed")?;
+    f.engine.preview_caches(&f.fivem_id)?;
+    assert!(f.engine.clear_caches("invalid-token").is_err());
+    assert!(file.exists());
+    let d = Destination {
+        installation: f.fivem_id.clone(),
+        relative: "data/cache/a.bin".into(),
+    };
+    f.engine.state.managed.insert(
+        d.key(),
+        Managed {
+            destination: d,
+            original: None,
+            current: paths::hash(&file)?.unwrap(),
+        },
+    );
+    assert!(f.engine.preview_caches(&f.fivem_id).is_err());
+    assert_eq!(fs::read(file)?, b"managed");
+    Ok(())
+}
+
+#[test]
+fn cache_cleanup_refuses_relocated_installation_after_confirmation() -> Result<()> {
+    let mut f = Fixture::new()?;
+    fs::create_dir_all(f.fivem.join("data/cache"))?;
+    fs::write(f.fivem.join("data/cache/a.bin"), b"keep")?;
+    let p = serde_json::to_value(f.engine.preview_caches(&f.fivem_id)?)?;
+    let other = f.temp.path().join("other/FiveM.app");
+    fs::create_dir_all(other.join("citizen"))?;
+    fs::write(other.join("CitizenFX.ini"), b"[Game]")?;
+    f.engine.set_installation(Some(&f.fivem_id), &other)?;
+    assert!(f.engine.clear_caches(p["token"].as_str().unwrap()).is_err());
+    assert!(f.fivem.join("data/cache/a.bin").exists());
+    Ok(())
+}
+
+#[test]
+fn locating_cache_installation_is_idempotent_and_rejects_gta_without_profiles() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let profiles = f.engine.state.profiles.len();
+    assert!(f.engine.locate_cache_installation(&f.legacy).is_err());
+    assert_eq!(f.engine.locate_cache_installation(&f.fivem)?, f.fivem_id);
+    assert_eq!(f.engine.state.installations.len(), 3);
+    assert_eq!(f.engine.state.profiles.len(), profiles);
+    Ok(())
+}
+
+#[test]
+fn cache_cleanup_works_when_an_unrelated_managed_game_is_unavailable() -> Result<()> {
+    let mut f = Fixture::new()?;
+    fs::create_dir_all(f.fivem.join("data/cache"))?;
+    fs::write(f.fivem.join("data/cache/a.bin"), b"cache")?;
+    let d = Destination {
+        installation: f.legacy_id.clone(),
+        relative: "x64/audio/sfx/test.rpf".into(),
+    };
+    f.engine.state.managed.insert(
+        d.key(),
+        Managed {
+            destination: d,
+            original: None,
+            current: "a".repeat(64),
+        },
+    );
+    fs::rename(&f.legacy, f.temp.path().join("offline"))?;
+    let p = serde_json::to_value(f.engine.preview_caches(&f.fivem_id)?)?;
+    f.engine.clear_caches(p["token"].as_str().unwrap())?;
+    assert!(!f.fivem.join("data/cache/a.bin").exists());
+    assert_eq!(f.engine.state.managed.len(), 1);
+    Ok(())
+}
