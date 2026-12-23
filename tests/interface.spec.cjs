@@ -92,7 +92,7 @@ async function boot(page, mode = "normal") {
                   },
                 ],
               };
-            if (r.action === "recognize_import" && mode === "citizen-drop")
+            if (r.action === "recognize_import" && ["citizen-drop", "citizen-swap"].includes(mode))
               return { ready: true, files: [{ relative: "citizen/common/data/visualsettings.dat" }] };
             if (r.action === "recognize_import" && mode === "shader-drop")
               return { ready: true, files: [{ relative: "plugins/ReShadePreset.ini" }] };
@@ -149,6 +149,14 @@ async function boot(page, mode = "normal") {
               state.profile_sizes[id] = 2;
               return { id, state };
             }
+            if (r.action === "preview_package" && mode === "citizen-swap")
+              return {
+                token: "citizen-token", citizen_backup: "Citizen · Sauvegarde 1", citizen_only: true,
+                changes: [
+                  {path: "citizen/common/data/timecycle/old.xml", action: "remove"},
+                  {path: "citizen/common/data/visualsettings.dat", action: "replace"},
+                ],
+              };
             if (r.action === "preview_package")
               return {
                 token: "bound-preview",
@@ -158,6 +166,10 @@ async function boot(page, mode = "normal") {
                 ],
               };
             if (r.action === "apply_package") {
+              if (mode === "citizen-swap") {
+                state.profiles.push({id:"old", name:"Citizen · Sauvegarde 1", kind:"package", folder:"C:\\FiveM.app"});
+                state.profile_sizes.old = 2;
+              }
               state.applied_profile = state.selected;
               state.can_undo = true;
             }
@@ -910,4 +922,14 @@ test("drop reports a missing Citizen override before applying ReShade", async ({
   await page.screenshot({path:"artifacts/drop-summary.png"});
   await page.locator("#confirm-apply").click();
   await expect(page.locator("#undo")).toBeVisible();
+});
+
+test("dropping a replacement Citizen shows the previous pack in My profiles", async ({page}) => {
+  await boot(page, "citizen-swap");
+  await page.evaluate(() => window.testDrop({payload:{type:"drop", paths:["C:\\mods\\citizen"]}}));
+  await expect(page.locator("#status")).toContainText("Citizen · Sauvegarde 1");
+  await expect(page.locator("#undo")).toBeVisible();
+  expect(await page.evaluate(() => window.requests.find(r=>r.action==="apply_package").token)).toBe("citizen-token");
+  await page.locator("#profile-toggle").click();
+  await expect(page.getByRole("button", {name:"Citizen · Sauvegarde 1", exact:true})).toBeVisible();
 });

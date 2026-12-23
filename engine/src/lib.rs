@@ -1,6 +1,7 @@
 mod baseline;
 mod cache;
 mod catalog;
+mod citizen;
 mod clean;
 mod compat;
 mod desktop;
@@ -260,8 +261,23 @@ impl Engine {
                 .as_ref()
                 .and_then(|id| self.state.profiles.iter().find(|p| &p.id == id))
                 .filter(|p| {
-                    p.entries.iter().filter(|e| e.destination.is_some()).count()
-                        == self.state.managed.len()
+                    let scoped = p.entries.iter().any(|e| e.kind == citizen::KIND)
+                        && p.entries
+                            .iter()
+                            .filter(|e| e.destination.is_some())
+                            .all(|e| e.kind == citizen::KIND);
+                    let count = if scoped {
+                        self.state
+                            .managed
+                            .values()
+                            .filter(|m| {
+                                import::citizen_asset(&m.destination.relative.to_ascii_lowercase())
+                            })
+                            .count()
+                    } else {
+                        self.state.managed.len()
+                    };
+                    p.entries.iter().filter(|e| e.destination.is_some()).count() == count
                         && p.entries
                             .iter()
                             .filter(|e| e.destination.is_some())

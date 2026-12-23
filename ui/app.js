@@ -13,6 +13,7 @@ let state,
   candidates = [],
   inventory = [],
   applyToken = null,
+  previousCitizen = null,
   applyKind = null,
   lastView = "list";
 const api = (action, data = {}) =>
@@ -462,7 +463,8 @@ function render() {
   $("#new-profile").textContent = empty ? "Créer un profil" : "＋ Nouveau profil";
   paginate(
     list,
-    visibleProfiles(),
+    visibleProfiles().sort((a, b) =>
+      Number(b.name === previousCitizen) - Number(a.name === previousCitizen)),
     (p) => {
       const button = document.createElement("button");
       button.className = "profile-select";
@@ -744,19 +746,22 @@ $("#profile-form").onsubmit = (e) => {
 };
 $("#edit-profile").onclick = () => run(() => beginFiles([], current));
 $("#apply-profile").onclick = () => run(() => previewProfile());
-async function previewProfile(summary = "") {
+async function previewProfile(summary = "", droppedCitizen = false) {
   applyKind = current.kind === "package" ? "package" : "configuration";
   const preview = await api("preview_" + applyKind, { id: current.id });
   applyToken = preview.token;
   const changes = preview.changes;
-  if (!summary && changes.every((change) => change.action === "add")) {
+  previousCitizen = preview.citizen_backup || null;
+  const swap = droppedCitizen && preview.citizen_only && previousCitizen;
+  if (!summary && (swap || changes.every((change) => change.action === "add"))) {
     await commitProfile();
     return;
   }
-  $("#restore-summary").textContent = summary || (changes.length
+  const saved = previousCitizen ? `Ancien Citizen dans Mes profils · ${previousCitizen}. ` : "";
+  $("#restore-summary").textContent = saved + (summary || (changes.length
     ? changes.length +
       " fichiers concernés. L’état précédent pourra être restauré."
-    : "Cette configuration est déjà appliquée.");
+    : "Cette configuration est déjà appliquée."));
   previewChanges = changes;
   pageState.changes = 0;
   view("apply", "Appliquer le profil");
@@ -791,22 +796,27 @@ async function dropSources(paths) {
     ? `${label} · Fichiers retenus : ${candidates.length} · Exclus : ${recognition.excluded}. ${note}`
     : "";
   status("");
-  await previewProfile(summary);
-  if (!summary && recognition.excluded) {
+  await previewProfile(summary, label === "Citizen");
+  if (!summary && recognition.excluded && !previousCitizen) {
     const prefix = applyToken ? label : "Profil appliqué";
     status(`${prefix} · ${recognition.excluded} fichiers ignorés`);
   }
 }
 async function commitProfile() {
-  status("Sauvegarde et installation en cours…");
+  status(previousCitizen
+    ? "Sauvegarde et remplacement du pack Citizen…"
+    : "Sauvegarde et installation en cours…");
   state = await api(
     applyKind === "package" ? "apply_package" : "commit_configuration",
     { token: applyToken },
   );
   applyToken = null;
+  if (previousCitizen) pageState.profiles = 0;
   view("list", "Mes profils");
   manage(false);
-  status("Profil appliqué");
+  status(previousCitizen
+    ? `Profil appliqué · Ancien Citizen dans Mes profils · ${previousCitizen}`
+    : "Profil appliqué");
 }
 $("#confirm-apply").onclick = () => run(commitProfile);
 $("#cancel-apply").onclick = () => {

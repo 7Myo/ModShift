@@ -2005,3 +2005,136 @@ fn citizen_folder_excludes_runtime_and_keeps_visual_overrides() -> Result<()> {
         .exists());
     Ok(())
 }
+
+#[test]
+fn citizen_swap_snapshots_unmanaged_pack_and_allows_round_trips() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let data = f.fivem.join("citizen/common/data");
+    fs::create_dir_all(data.join("timecycle"))?;
+    fs::write(data.join("timecycle/old.xml"), "old sky")?;
+    fs::write(data.join("visualsettings.dat"), "old light")?;
+    fs::write(data.join("gameconfig.xml"), "client")?;
+    fs::write(data.join("private.xml"), "unrelated")?;
+    let pack = f.temp.path().join("new/citizen/common/data");
+    fs::create_dir_all(&pack)?;
+    fs::write(pack.join("visualsettings.dat"), "new light")?;
+    fs::write(pack.join("clouds.xml"), "new sky")?;
+    f.engine
+        .preview_import(&[f.temp.path().join("new/citizen")])?;
+    let id = f.engine.save_package(None, "New", &f.fivem_id)?;
+    let plan = f.engine.preview_package(&id)?;
+    assert_eq!(plan["citizen_only"], true);
+    assert_eq!(plan["changes"][0]["action"], "remove");
+    assert_eq!(plan["changes"].as_array().unwrap().len(), 3);
+    assert_eq!(f.engine.state.profiles.len(), 1);
+    assert!(data.join("timecycle/old.xml").exists());
+    f.engine.apply_package(plan["token"].as_str().unwrap())?;
+    let old = f
+        .engine
+        .state
+        .profiles
+        .iter()
+        .find(|p| p.name == plan["citizen_backup"])
+        .unwrap();
+    assert_eq!(old.entries.len(), 2);
+    let backup = old.id.clone();
+    assert_eq!(fs::read(data.join("visualsettings.dat"))?, b"new light");
+    assert!(!data.join("timecycle/old.xml").exists());
+    assert!(data.join("clouds.xml").exists());
+    drop(f.engine);
+    f.engine = Engine::open(&f.data)?;
+    apply_client_package(&mut f, &backup)?;
+    assert_eq!(fs::read(data.join("timecycle/old.xml"))?, b"old sky");
+    assert_eq!(fs::read(data.join("visualsettings.dat"))?, b"old light");
+    assert!(!data.join("clouds.xml").exists());
+    apply_client_package(&mut f, &id)?;
+    assert_eq!(f.engine.state.profiles.len(), 2);
+    f.engine.undo_direct()?;
+    assert_eq!(fs::read(data.join("visualsettings.dat"))?, b"old light");
+    assert_eq!(fs::read(data.join("timecycle/old.xml"))?, b"old sky");
+    assert!(!data.join("clouds.xml").exists());
+    assert_eq!(fs::read(data.join("gameconfig.xml"))?, b"client");
+    assert_eq!(fs::read(data.join("private.xml"))?, b"unrelated");
+    Ok(())
+}
+
+#[test]
+fn citizen_swap_rejects_late_arrivals_and_does_not_clean_for_loose_files() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let data = f.fivem.join("citizen/common/data");
+    fs::create_dir_all(&data)?;
+    fs::write(data.join("visualsettings.dat"), "old")?;
+    let source = f.temp.path().join("citizen/common/data");
+    fs::create_dir_all(&source)?;
+    fs::write(source.join("clouds.xml"), "new")?;
+    f.engine.preview_import(&[f.temp.path().join("citizen")])?;
+    let id = f.engine.save_package(None, "New", "")?;
+    let plan = f.engine.preview_package(&id)?;
+    fs::write(data.join("watertune.xml"), "late")?;
+    assert!(f
+        .engine
+        .apply_package(plan["token"].as_str().unwrap())
+        .is_err());
+    assert!(!data.join("clouds.xml").exists());
+    let single = f.temp.path().join("bloodfx.dat");
+    fs::write(&single, "effect")?;
+    f.engine.preview_import(&[single])?;
+    let loose = f.engine.save_package(None, "Single", "")?;
+    apply_client_package(&mut f, &loose)?;
+    assert_eq!(fs::read(data.join("visualsettings.dat"))?, b"old");
+    assert_eq!(fs::read(data.join("watertune.xml"))?, b"late");
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn citizen_locked_replacement_restores_removed_files_and_keeps_saved_profile() -> Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut f = Fixture::new()?;
+    let data = f.fivem.join("citizen/common/data");
+    fs::create_dir_all(&data)?;
+    fs::write(data.join("clouds.xml"), "old sky")?;
+    fs::write(data.join("visualsettings.dat"), "old light")?;
+    let incoming = f.temp.path().join("citizen");
+    fs::create_dir_all(incoming.join("common/data"))?;
+    fs::write(incoming.join("common/data/visualsettings.dat"), "new light")?;
+    f.engine.preview_import(&[incoming])?;
+    let id = f.engine.save_package(None, "New", "")?;
+    let plan = f.engine.preview_package(&id)?;
+    let _locked = OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(data.join("visualsettings.dat"))?;
+    assert!(f
+        .engine
+        .apply_package(plan["token"].as_str().unwrap())
+        .is_err());
+    assert_eq!(fs::read(data.join("clouds.xml"))?, b"old sky");
+    assert_eq!(fs::read(data.join("visualsettings.dat"))?, b"old light");
+    assert!(!f.engine.snapshot().pending);
+    assert_eq!(f.engine.state.profiles[0].name, plan["citizen_backup"]);
+    assert_eq!(f.engine.state.profiles[0].entries.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn full_citizen_preserves_separate_managed_reshade() -> Result<()> {
+    let mut f = Fixture::new()?;
+    test_layer_png(&mut f)?;
+    let layer = f.engine.save_package(None, "Layer", "")?;
+    apply_client_package(&mut f, &layer)?;
+    let incoming = f.temp.path().join("citizen");
+    fs::create_dir_all(incoming.join("common/data"))?;
+    fs::write(incoming.join("common/data/visualsettings.dat"), "new")?;
+    f.engine.preview_import(&[incoming])?;
+    let id = f.engine.save_package(None, "Full Citizen", "")?;
+    let plan = f.engine.preview_package(&id)?;
+    assert_eq!(plan["citizen_only"], true);
+    assert_eq!(plan["changes"].as_array().unwrap().len(), 1);
+    f.engine.apply_package(plan["token"].as_str().unwrap())?;
+    assert_eq!(f.engine.snapshot().applied_profile.as_ref(), Some(&id));
+    assert!(f.fivem.join("plugins/dxgi.dll").exists());
+    f.engine.undo_direct()?;
+    assert_eq!(f.engine.snapshot().applied_profile.as_ref(), Some(&layer));
+    Ok(())
+}

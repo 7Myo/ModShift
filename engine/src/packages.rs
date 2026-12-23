@@ -13,6 +13,7 @@ pub(crate) struct PackagePlan {
     token: String,
     profile: String,
     steps: Vec<Step>,
+    citizen_files: BTreeMap<String, String>,
 }
 
 impl Engine {
@@ -299,15 +300,25 @@ impl Engine {
             "Pack introuvable."
         );
         self.check_package_neighbors(id)?;
-        let (steps, _) = self.activation_plan(Some(id))?;
+        let citizen = self.current_citizen(id)?;
+        let (steps, _) = self.plan_with_citizen(Some(id), &citizen)?;
+        let backup = citizen.backup(self)?.map(|p| p.name);
+        let citizen_only = !citizen.targets.is_empty()
+            && steps.iter().all(|s| {
+                citizen.targets.contains(&s.destination.installation)
+                    && import::citizen_asset(&s.destination.relative.to_ascii_lowercase())
+            });
         let token = Uuid::new_v4().to_string();
         let changes: Vec<_> = steps.iter().map(|s| json!({"path":s.destination.relative,"action":if s.after.is_none(){"remove"}else if s.before.is_some(){"replace"}else{"add"}})).collect();
         self.package_plan = Some(PackagePlan {
             token: token.clone(),
             profile: id.into(),
+            citizen_files: citizen.fingerprint(),
             steps,
         });
-        Ok(json!({"token":token,"changes":changes}))
+        Ok(
+            json!({"token":token,"changes":changes,"citizen_backup":backup,"citizen_only":citizen_only}),
+        )
     }
 
     pub fn apply_package(&mut self, token: &str) -> Result<()> {
@@ -318,11 +329,25 @@ impl Engine {
             .filter(|p| p.token == token)
             .context("L’aperçu a expiré.")?;
         self.check_package_neighbors(&plan.profile)?;
-        let (steps, managed) = self.activation_plan(Some(&plan.profile))?;
+        detect::ensure_closed()?;
+        let citizen = self.current_citizen(&plan.profile)?;
+        ensure!(
+            plan.citizen_files == citizen.fingerprint(),
+            "Le contenu de Citizen a changé depuis l’aperçu."
+        );
+        let (steps, managed) = self.plan_with_citizen(Some(&plan.profile), &citizen)?;
         ensure!(
             serde_json::to_value(&steps)? == serde_json::to_value(&plan.steps)?,
             "Les fichiers ont changé depuis l’aperçu."
         );
+        // Persist the restore point before the journal or any game writes.
+        if let Some(backup) = citizen.backup(self)? {
+            if !self.state.profiles.iter().any(|p| p.id == backup.id) {
+                let mut saved = self.state.clone();
+                saved.profiles.insert(0, backup);
+                self.save(saved)?;
+            }
+        }
         let mut next = self.state.clone();
         if !steps.is_empty() {
             next.undo_context = Some(ActivationContext {

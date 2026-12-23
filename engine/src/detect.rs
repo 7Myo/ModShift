@@ -246,13 +246,30 @@ fn game_process(name: &str) -> bool {
     ) || (name.starts_with("fivem_") && name.ends_with(".exe") && !name.contains("chromium"))
 }
 
-pub(crate) fn ensure_closed() -> Result<()> {
+#[cfg(not(test))]
+fn process_names() -> Vec<String> {
     let mut system = System::new();
     system.refresh_processes(ProcessesToUpdate::All, true);
-    let mut running: Vec<_> = system
+    system
         .processes()
         .values()
         .map(|p| p.name().to_string_lossy().into_owned())
+        .collect()
+}
+
+// Unit tests operate on temporary clients, independent of the host session.
+#[cfg(test)]
+fn process_names() -> Vec<String> {
+    Vec::new()
+}
+
+pub(crate) fn ensure_closed() -> Result<()> {
+    check_processes(process_names())
+}
+
+fn check_processes(names: Vec<String>) -> Result<()> {
+    let mut running: Vec<_> = names
+        .into_iter()
         .filter(|name| game_process(name))
         .collect();
     running.sort_unstable();
@@ -263,4 +280,12 @@ pub(crate) fn ensure_closed() -> Result<()> {
         running.join(", ")
     );
     Ok(())
+}
+
+#[test]
+fn active_game_blocks_deployment() {
+    for name in ["FiveM.exe", "FiveM_b3751_GTAProcess.exe", "GTA5.exe"] {
+        assert!(check_processes(vec![name.into()]).is_err());
+    }
+    assert!(check_processes(vec!["ModShift.exe".into()]).is_ok());
 }

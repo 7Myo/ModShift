@@ -45,6 +45,14 @@ impl Engine {
         &self,
         profile: Option<&str>,
     ) -> Result<(Vec<Step>, BTreeMap<String, Managed>)> {
+        self.plan_with_citizen(profile, &crate::citizen::Citizen::default())
+    }
+
+    pub(crate) fn plan_with_citizen(
+        &self,
+        profile: Option<&str>,
+        citizen: &crate::citizen::Citizen,
+    ) -> Result<(Vec<Step>, BTreeMap<String, Managed>)> {
         let desired = if let Some(id) = profile {
             let profile = self
                 .state
@@ -66,7 +74,15 @@ impl Engine {
             BTreeMap::new()
         };
 
-        let all: BTreeSet<_> = desired.keys().chain(self.state.managed.keys()).collect();
+        let citizen_only = !citizen.targets.is_empty()
+            && desired
+                .values()
+                .all(|(_, e)| e.kind == crate::citizen::KIND);
+        let all: BTreeSet<_> = desired
+            .keys()
+            .chain(self.state.managed.keys())
+            .chain(citizen.files.keys())
+            .collect();
         let mut steps = Vec::new();
         let mut managed = BTreeMap::new();
         for key in all {
@@ -75,10 +91,35 @@ impl Engine {
             let dest = current
                 .map(|m| &m.destination)
                 .or_else(|| wanted.map(|(d, _)| *d))
+                .or_else(|| citizen.files.get(key)?.destination.as_ref())
                 .context("Cible inconnue.")?;
             let path = self.resolve(dest)?;
             let before = paths::hash(&path)?;
-            let original = if let Some(current) = current {
+            let swap = citizen.targets.contains(&dest.installation)
+                && crate::import::citizen_asset(&dest.relative.to_ascii_lowercase());
+            // Dropping just Citizen must not uninstall an independent ReShade or RPF.
+            if citizen_only && !swap && wanted.is_none() {
+                let prior = current.context("Fichier suivi introuvable.")?;
+                ensure!(
+                    before.as_ref() == Some(&prior.current),
+                    "Modification externe détectée : {}",
+                    path.display()
+                );
+                managed.insert(key.clone(), prior.clone());
+                continue;
+            }
+            let original = if swap {
+                ensure!(
+                    before.as_ref() == citizen.files.get(key).map(|e| &e.blob),
+                    "L’état du Citizen a changé. Actualisez l’aperçu."
+                );
+                ensure!(
+                    current.is_none_or(|m| before.as_ref() == Some(&m.current)),
+                    "Modification externe détectée dans le Citizen."
+                );
+                // The old pack is its own profile, never a fallback for the new one.
+                None
+            } else if let Some(current) = current {
                 ensure!(
                     before.as_ref() == Some(&current.current),
                     "Modification externe détectée : {}. Aucune écriture effectuée.",
@@ -105,7 +146,7 @@ impl Engine {
             };
             let after = if let Some((_, entry)) = wanted {
                 detect::supports_client_mods(self.installation(&dest.installation)?)?;
-                if entry.expected_original.is_some() {
+                if !swap && entry.expected_original.is_some() {
                     ensure!(
                         entry.expected_original == original,
                         "L’original de {} diffère de celui confirmé lors de l’import.",
@@ -137,6 +178,10 @@ impl Engine {
                     after,
                 });
             }
+        }
+        if !citizen.targets.is_empty() {
+            // Shared paths are replaced atomically. Clear obsolete paths first.
+            steps.sort_by_key(|step| step.after.is_some());
         }
         Ok((steps, managed))
     }

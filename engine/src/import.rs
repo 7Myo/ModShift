@@ -83,7 +83,7 @@ impl Draft {
 }
 
 // Distinguish client overrides from files shipped by FiveM itself.
-fn citizen_asset(path: &str) -> bool {
+pub(crate) fn citizen_asset(path: &str) -> bool {
     let Some((_, tail)) = path
         .split_once("citizen/")
         .filter(|(p, _)| p.is_empty() || p.ends_with('/'))
@@ -147,6 +147,12 @@ fn select_graphics(files: &mut Vec<Candidate>, warnings: &mut Vec<String>) -> Re
             citizen_asset(&f.name.to_ascii_lowercase()) || f.rule.game == Some(crate::Game::FiveM)
         });
         graphics = assets;
+        for file in &mut graphics {
+            if citizen_asset(&file.name.to_ascii_lowercase()) {
+                file.rule.kind = crate::citizen::KIND;
+                file.rule.message = "Fichier graphique du pack Citizen.";
+            }
+        }
         *files = rest;
         if !graphics
             .iter()

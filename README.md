@@ -10,7 +10,9 @@ Une fenêtre de 800 × 600 au lancement, centrée et redimensionnable. Deux pann
 
 ## Déposer un pack FiveM
 
-Fermez FiveM. Déposez le dossier `citizen` ou un ZIP graphique sur l’accueil. ModShift crée le profil automatiquement et applique les ajouts compatibles. Vérifiez l’aperçu en cas de remplacement, de retrait ou d’avertissement. **Parcourir** conserve le parcours manuel. **Revenir en arrière** restaure la dernière opération.
+Fermez FiveM. Déposez le dossier `citizen` ou un ZIP graphique sur l’accueil. ModShift crée le profil automatiquement et applique les ajouts compatibles. Lors du dépôt d’un pack Citizen seul, ModShift sauvegarde les fichiers graphiques reconnus dans **Mes profils** avant de remplacer le pack. Un profil de contenu identique est réutilisé. Sinon, le nouveau profil de sauvegarde s’appelle **Citizen · Sauvegarde 1**, puis 2, etc. Les anciens fichiers graphiques absents du nouveau pack sont retirés en premier. Les chemins communs sont remplacés de façon atomique. Pour restaurer le pack précédent, choisissez son profil puis **Appliquer**.
+
+Le dépôt d’un Citizen seul conserve les mods RPF et ReShade installés séparément. Les fichiers graphiques externes reconnus incluent notamment la météo, le timecycle, les effets, les paramètres visuels et les shaders SPS. Les composants internes de FiveM et les fichiers externes non reconnus restent en place. Un fichier isolé ne déclenche pas cet inventaire. Vérifiez l’aperçu en cas de pack mixte ou d’avertissement. **Parcourir** conserve le parcours manuel. **Revenir en arrière** restaure la dernière opération.
 
 Les données graphiques reconnues de Citizen (météo, timecycle, effets, fichiers SPS du dossier de shaders) sont traitées avec les effets ReShade compatibles. Les composants internes de FiveM et les modules natifs sont exclus. ModShift retire QuantV et les effets portant le nom des modules `.addon` détectés de la liste des techniques actives, dans la copie du préréglage. Si l’archive contient seulement les fichiers standard de Citizen et des effets ReShade, l’ancien rendu Citizen reste en place. Les fichiers externes absents du pack ne sont pas effacés.
 
