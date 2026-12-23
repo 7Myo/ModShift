@@ -31,6 +31,7 @@ pub(crate) struct Candidate {
 
 pub(crate) struct Draft {
     pub candidates: Vec<Candidate>,
+    pub excluded: usize,
     _storage: TempDir,
 }
 
@@ -51,11 +52,157 @@ impl Draft {
             builder.add_source(&paths::root(source)?)?;
         }
         ensure!(!builder.files.is_empty(), "Aucun fichier à importer.");
+        let count = builder.files.len();
+        if sources.len() == 1 {
+            select_reshade(&mut builder.files)?;
+        }
         Ok(Self {
+            excluded: count - builder.files.len(),
             candidates: builder.files,
             _storage: temp,
         })
     }
+}
+
+// Only activate a self-contained ReShade preset. Never copy the sender's
+// runtime, configuration (which may contain commands), or client files.
+fn select_reshade(files: &mut Vec<Candidate>) -> Result<()> {
+    let exported = "FiveM/plugins/";
+    let preset = if let Some(config) = files
+        .iter()
+        .find(|f| f.name.eq_ignore_ascii_case("ReShade.ini"))
+    {
+        if !files.iter().any(|f| {
+            f.name
+                .to_ascii_lowercase()
+                .starts_with("reshade-shaders/shaders/")
+        }) {
+            return Ok(());
+        }
+        ensure!(
+            config.bytes <= 2 * 1024 * 1024,
+            "Configuration ReShade trop volumineuse."
+        );
+        let text = fs::read_to_string(&config.path)?;
+        let raw = crate::compat::get(text.trim_start_matches('\u{feff}'), "GENERAL", "PresetPath")
+            .context("PresetPath ReShade absent.")?;
+        paths::relative(raw.replace('\\', "/").trim_start_matches("./"))?
+    } else if files.iter().all(|f| f.name.starts_with(exported))
+        && files
+            .iter()
+            .any(|f| f.name == "FiveM/plugins/ReShadePreset.ini")
+        && files
+            .iter()
+            .any(|f| f.name.starts_with("FiveM/plugins/reshade-shaders/Shaders/"))
+    {
+        for f in files.iter_mut() {
+            f.name = f.name[exported.len()..].to_owned();
+        }
+        "ReShadePreset.ini".into()
+    } else {
+        return Ok(());
+    };
+    let active = files
+        .iter()
+        .find(|f| f.name.eq_ignore_ascii_case(&preset) && f.rule.kind == "Preset ReShade")
+        .context("Préréglage ReShade introuvable.")?;
+    let text = fs::read_to_string(&active.path)?;
+    let techniques = crate::compat::get(text.trim_start_matches('\u{feff}'), "", "Techniques")
+        .context("Techniques ReShade absentes.")?;
+    let mut effects = BTreeSet::new();
+    for t in techniques.split(',') {
+        let (_, fx) = t
+            .trim()
+            .rsplit_once('@')
+            .context("Effet ReShade sans fichier .fx explicite.")?;
+        ensure!(
+            fx.to_ascii_lowercase().ends_with(".fx"),
+            "Effet ReShade invalide."
+        );
+        effects.insert(fx.to_ascii_lowercase());
+    }
+    let resources: BTreeMap<_, _> = files
+        .iter()
+        .map(|f| (f.name.to_ascii_lowercase(), f))
+        .collect();
+    let mut pending = Vec::new();
+    for fx in effects {
+        let mut matches = resources.keys().filter(|n| {
+            n.starts_with("reshade-shaders/shaders/") && n.rsplit('/').next() == Some(&fx)
+        });
+        let path = matches
+            .next()
+            .with_context(|| format!("Effet ReShade absent : {fx}"))?;
+        ensure!(matches.next().is_none(), "Effet ReShade ambigu : {fx}");
+        pending.push(path.clone());
+    }
+    // Follow literal references only. Copying whole header trees breaks
+    // unrelated shaders when the installed collection is a different version.
+    let mut selected = BTreeSet::new();
+    while let Some(name) = pending.pop() {
+        if !selected.insert(name.clone()) {
+            continue;
+        }
+        let file = resources[&name];
+        ensure!(
+            file.bytes <= 8 * 1024 * 1024,
+            "Shader ReShade trop volumineux."
+        );
+        let bytes = fs::read(&file.path)?;
+        let parent = name.rsplit_once('/').unwrap().0;
+        for line in String::from_utf8_lossy(&bytes).lines() {
+            let line = line.split("//").next().unwrap().trim();
+            if let Some(include) = line.strip_prefix("#include") {
+                let Some(raw) = include.trim().split(['"', '<', '>']).nth(1) else {
+                    continue;
+                };
+                let raw = raw.to_ascii_lowercase().replace('\\', "/");
+                if !raw.ends_with(".fxh") {
+                    continue;
+                }
+                let local = format!("{parent}/{raw}");
+                let path = if resources.contains_key(&local) {
+                    local
+                } else {
+                    format!("reshade-shaders/shaders/{raw}")
+                };
+                ensure!(
+                    resources.contains_key(&path),
+                    "En-tête ReShade absent : {raw}"
+                );
+                pending.push(path);
+            } else if line.contains("source") {
+                for raw in line.split('"').skip(1).step_by(2) {
+                    let raw = raw.to_ascii_lowercase().replace('\\', "/");
+                    if matches!(
+                        raw.rsplit('.').next(),
+                        Some("png" | "jpg" | "dds" | "cube" | "bmp")
+                    ) {
+                        let path = format!("reshade-shaders/textures/{raw}");
+                        ensure!(
+                            resources.contains_key(&path),
+                            "Texture ReShade absente : {raw}"
+                        );
+                        selected.insert(path);
+                    }
+                }
+            }
+        }
+    }
+    files.retain_mut(|f| {
+        if f.name.eq_ignore_ascii_case(&preset) {
+            f.name = "ReShadePreset.ini".into();
+        } else if !selected.contains(&f.name.to_ascii_lowercase()) {
+            return false;
+        }
+        f.rule.kind = "Pack ReShade";
+        f.rule.message = "Effets actifs et ressources pour ReShade déjà installé sur FiveM.";
+        true
+    });
+    for (id, file) in files.iter_mut().enumerate() {
+        file.id = id;
+    }
+    Ok(())
 }
 
 struct DraftBuilder<'a> {

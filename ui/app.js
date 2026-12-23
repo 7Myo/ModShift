@@ -627,6 +627,7 @@ async function previewSources(next) {
     const result = await api("preview_import", { sources: next });
     candidates = result.candidates;
     recognition = await api("recognize_import", { preferred: "" });
+    recognition.excluded = result.excluded;
     sources = next;
   }
   renderSources();
@@ -692,7 +693,9 @@ $("#continue-target").onclick = () => {
   $("#save-summary").textContent =
     candidates.length +
     " fichiers · " +
-    (recognition?.ready
+    (recognition?.excluded
+      ? `ReShade seul · ${recognition.excluded} exclus, modules compris`
+      : recognition?.ready
       ? "Destinations détectées"
       : $("#target-game").selectedOptions[0].textContent) +
     " · installation après Appliquer";

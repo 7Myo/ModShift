@@ -156,6 +156,7 @@ pub struct Selection {
 
 #[derive(Serialize)]
 pub struct ImportPreview {
+    excluded: usize,
     candidates: Vec<Candidate>,
 }
 
@@ -474,6 +475,7 @@ impl Engine {
         );
         let draft = Draft::read(&self.data.join("drafts"), sources)?;
         let preview = ImportPreview {
+            excluded: draft.excluded,
             candidates: draft.candidates.clone(),
         };
         self.draft = Some(draft);

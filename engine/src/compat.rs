@@ -35,7 +35,7 @@ fn read(path: &Path) -> Result<String> {
         .trim_start_matches('\u{feff}')
         .to_owned())
 }
-fn get(text: &str, section: &str, key: &str) -> Option<String> {
+pub(crate) fn get(text: &str, section: &str, key: &str) -> Option<String> {
     let mut current = "";
     for line in text.lines().map(str::trim) {
         if line.starts_with('[') && line.ends_with(']') {
@@ -222,6 +222,45 @@ impl Engine {
             "Code non déployé : {}",
             file.name
         );
+        if file.rule.kind == "Pack ReShade" {
+            let installation = self.pick_installation(
+                self.state
+                    .installations
+                    .iter()
+                    .filter(|i| i.game == Game::FiveM)
+                    .collect(),
+                preferred,
+            )?;
+            let root = &self.installation(&installation)?.root;
+            ensure!(
+                paths::target(root, "plugins/dxgi.dll")?.is_file(),
+                "ReShade absent des plugins FiveM."
+            );
+            let config = read(&paths::target(root, "plugins/ReShade.ini")?)?;
+            for (key, expected) in [
+                ("PresetPath", "plugins/ReShadePreset.ini"),
+                ("EffectSearchPaths", "plugins/reshade-shaders/Shaders"),
+                ("TextureSearchPaths", "plugins/reshade-shaders/Textures"),
+            ] {
+                let value = get(&config, "GENERAL", key).context("Chemin ReShade manquant.")?;
+                ensure!(
+                    config_relative(root, "plugins", &value)?.eq_ignore_ascii_case(expected)
+                        && (key == "PresetPath" || value.ends_with("**")),
+                    "Chemin ReShade non pris en charge : {key}"
+                );
+            }
+            ensure!(
+                get(&config, "GENERAL", "StartupPresetPath")
+                    .unwrap_or_default()
+                    .is_empty(),
+                "ReShade impose un autre préréglage au démarrage."
+            );
+            return Ok(Route {
+                installation,
+                relative: format!("plugins/{name}"),
+                extra: vec![],
+            });
+        }
         let roots = ["citizen", "common", "platform", "mods", "x64", "update"];
         let mut logical = name.clone();
         let source = file.source.to_lowercase();

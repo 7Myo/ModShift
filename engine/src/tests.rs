@@ -1050,9 +1050,9 @@ fn base_restore_refuses_stale_preview_and_changed_reference_without_writes() -> 
 fn base_profiles_are_discovered_idempotently_without_replacing_user_profiles() -> Result<()> {
     let mut f = Fixture::new()?;
     let custom = f.engine.create_profile("Mon profil")?;
-    f.engine.refresh_base_profiles()?;
+    f.engine.refresh_known_bases()?;
     assert_eq!(f.engine.state.bases.len(), 3);
-    f.engine.refresh_base_profiles()?;
+    f.engine.refresh_known_bases()?;
     assert_eq!(f.engine.state.bases.len(), 3);
     assert!(f.engine.state.profiles.iter().any(|p| p.id == custom));
     Ok(())
@@ -1915,5 +1915,50 @@ fn cache_cleanup_works_when_an_unrelated_managed_game_is_unavailable() -> Result
     f.engine.clear_caches(p["token"].as_str().unwrap())?;
     assert!(!f.fivem.join("data/cache/a.bin").exists());
     assert_eq!(f.engine.state.managed.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn mixed_reshade_zip_uses_existing_client_and_restores_preset() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let plugins = f.fivem.join("plugins");
+    fs::create_dir_all(&plugins)?;
+    let config="[GENERAL]\nPresetPath=.\\ReShadePreset.ini\nEffectSearchPaths=.\\reshade-shaders\\Shaders\\**\nTextureSearchPaths=.\\reshade-shaders\\Textures\\**\n";
+    fs::write(plugins.join("ReShade.ini"), config)?;
+    fs::write(plugins.join("dxgi.dll"), b"MZexisting")?;
+    fs::write(plugins.join("ReShadePreset.ini"), b"Techniques=")?;
+    let zip = f.temp.path().join("pack.zip");
+    let mut archive = ZipWriter::new(File::create(&zip)?);
+    for (name, data) in [
+        ("ReShade.ini", "[GENERAL]\nPresetPath=.\\Daily.ini"),
+        ("Daily.ini", "Techniques=Clarity@Clarity.fx"),
+        ("dxgi.dll", "old"),
+        ("other.addon", "code"),
+        ("citizen/common/data/gameconfig.xml", "old"),
+        ("reshade-shaders/Shaders/Clarity.fx", "#include \"Lib.fxh\""),
+        ("reshade-shaders/Shaders/Unused.fx", "inactive"),
+        ("reshade-shaders/Shaders/Lib.fxh", "headers"),
+        ("reshade-shaders/Textures/unsafe.cmd", "code"),
+    ] {
+        archive.start_file(name, SimpleFileOptions::default())?;
+        archive.write_all(data.as_bytes())?;
+    }
+    drop(archive.finish()?);
+    let preview = f.engine.preview_import(&[zip])?;
+    assert_eq!(preview.excluded, 6);
+    let id = f.engine.save_package(None, "Daily", &f.fivem_id)?;
+    apply_client_package(&mut f, &id)?;
+    assert_eq!(fs::read(plugins.join("dxgi.dll"))?, b"MZexisting");
+    assert_eq!(fs::read_to_string(plugins.join("ReShade.ini"))?, config);
+    assert_eq!(
+        fs::read(plugins.join("ReShadePreset.ini"))?,
+        b"Techniques=Clarity@Clarity.fx"
+    );
+    assert!(!plugins.join("other.addon").exists());
+    let sources = f.engine.package_sources(&id)?;
+    assert_eq!(f.engine.preview_import(&sources)?.candidates.len(), 3);
+    f.engine.undo_direct()?;
+    assert_eq!(fs::read(plugins.join("ReShadePreset.ini"))?, b"Techniques=");
+    assert!(!plugins.join("reshade-shaders/Shaders/Clarity.fx").exists());
     Ok(())
 }

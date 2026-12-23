@@ -114,6 +114,10 @@ impl Engine {
             return Ok(());
         }
         self.detect()?;
+        self.refresh_known_bases()
+    }
+
+    pub(crate) fn refresh_known_bases(&mut self) -> Result<()> {
         let roots: Vec<_> = self
             .state
             .installations
