@@ -187,6 +187,10 @@ function decorateIcons() {
     "add-files": "plus",
     browse: "upload",
     "apply-profile": "check",
+    "save-profile": "check",
+    "cache-preview": "chevron-right",
+    "cache-target-cancel": "chevron-left",
+    "cancel-apply": "chevron-left",
     "edit-profile": "edit",
     "delete-profile": "trash",
     undo: "undo",
@@ -210,11 +214,22 @@ function decorateIcons() {
       .trim()
       .replace(/^[＋↶‹←]\s*/, "")
       .replace(/\s*→$/, "");
-    button.replaceChildren(
-      appearance.icon(name),
-      document.createTextNode(text),
-    );
+    const svg = appearance.icon(name);
+    if (!text) button.replaceChildren(svg);
+    else if (name === "chevron-right") button.replaceChildren(text, svg);
+    else button.replaceChildren(svg, text);
   }
+  for (const [id, name] of [
+    ["appearance-choice", "appearance"],
+    ["motion-choice", "motion"],
+    ["cache-choice", "cache"],
+  ]) {
+    const row = $("#" + id);
+    if (!row.querySelector(":scope > svg")) row.prepend(appearance.icon(name));
+  }
+  document.querySelectorAll(".chevron").forEach((el) => {
+    if (!el.querySelector("svg")) el.append(appearance.icon("chevron-down"));
+  });
   document.querySelectorAll(".page-nav button").forEach((button) => {
     if (button.querySelector("svg")) return;
     const left = (button.getAttribute("aria-label") || "")
@@ -700,6 +715,7 @@ $("#continue-target").onclick = () => {
       : $("#target-game").selectedOptions[0].textContent) +
     " · installation après Appliquer";
   $("#save-profile").textContent = editing ? "Enregistrer" : "Créer le profil";
+  decorateIcons();
   $("#profile-name").focus();
 };
 $("#back-files").onclick = () => view("target", "Destination du pack");
@@ -923,13 +939,21 @@ $("#cache-confirm").onclick = () => run(async () => {
   const token = cachePlan.token;
   cachePlan = null;
   $("#cache-size").textContent = "Nettoyage en cours…";
+  $("#cache-size").classList.add("clearing");
   try {
     const result = await api("clear_caches", { token });
     cacheSettings();
-    status(`Caches vidés · ${result.files.toLocaleString("fr-FR")} fichiers supprimés`);
+    const size = (result.bytes / 1048576).toLocaleString("fr-FR", {
+      maximumFractionDigits: 1,
+    });
+    const files = result.files === 1 ? "1 fichier supprimé"
+      : `${result.files.toLocaleString("fr-FR")} fichiers supprimés`;
+    status(`Caches vidés · ${files} · ${size} Mo`);
   } catch (error) {
     $("#cache-size").textContent = "Nettoyage interrompu. Actualisez l’aperçu.";
     throw error;
+  } finally {
+    $("#cache-size").classList.remove("clearing");
   }
 });
 $("#cache-cancel").onclick = cacheSettings;

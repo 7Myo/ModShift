@@ -859,3 +859,26 @@ test("cache settings can locate FiveM without creating a profile", async ({ page
   await expect(page.locator("#cache-panel")).toBeVisible();
   expect(await page.evaluate(() => window.requests.some(r => r.action === "save_package"))).toBe(false);
 });
+
+test("action icons stay centered and motion controls follow the preference", async ({ page }) => {
+  await boot(page);
+  for (const [width, height] of [[390, 350], [800, 600]]) {
+    await page.setViewportSize({ width, height });
+    for (const id of ["browse", "settings", "profile-toggle"]) {
+      const button = page.locator("#" + id);
+      await button.hover();
+      const offset = await button.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const icon = el.querySelector("svg").getBoundingClientRect();
+        return Math.abs(icon.y + icon.height / 2 - box.y - box.height / 2);
+      });
+      expect(offset).toBeLessThanOrEqual(0.5);
+    }
+  }
+  await page.locator("#settings").click();
+  await expect(page.locator(".setting-row > svg")).toHaveCount(3);
+  await page.locator("#motion-choice").click();
+  await expect(page.locator("#motion-choice")).toHaveAttribute("aria-pressed", "true");
+  expect(await page.locator("#motion-state").evaluate(el =>
+    getComputedStyle(el, "::after").transitionDuration)).toBe("0s");
+});
