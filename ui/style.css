@@ -1540,3 +1540,5 @@ button.danger,
 @keyframes cache-spin {
   to { transform: rotate(360deg); }
 }
+#status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#restore-summary { max-height: 4.65em; overflow-y: auto; }

@@ -355,6 +355,7 @@ function returnFromSettings() {
 }
 function status(text, error = false) {
   $("#status").textContent = text;
+  $("#status").title = text;
   $("footer").hidden = !text;
   document.body.classList.toggle("error", error);
   if (!error) $("#error-details").hidden = true;
@@ -638,11 +639,17 @@ async function previewSources(next) {
   if (!next.length) {
     candidates = [];
     sources = [];
+    recognition = null;
+    status("");
   } else {
+    status("Analyse des fichiers…");
     const result = await api("preview_import", { sources: next });
     candidates = result.candidates;
     recognition = await api("recognize_import", { preferred: "" });
-    recognition.excluded = result.excluded;
+    recognition.excluded = result.excluded || 0;
+    recognition.warnings = result.warnings || [];
+    const note = recognition.warnings.join(" ");
+    status(note);
     sources = next;
   }
   renderSources();
@@ -709,7 +716,7 @@ $("#continue-target").onclick = () => {
     candidates.length +
     " fichiers · " +
     (recognition?.excluded
-      ? `ReShade seul · ${recognition.excluded} exclus, modules compris`
+      ? `${graphicsLabel()} · ${recognition.excluded} exclus`
       : recognition?.ready
       ? "Destinations détectées"
       : $("#target-game").selectedOptions[0].textContent) +
@@ -736,29 +743,62 @@ $("#profile-form").onsubmit = (e) => {
   });
 };
 $("#edit-profile").onclick = () => run(() => beginFiles([], current));
-$("#apply-profile").onclick = () =>
-  run(async () => {
-    applyKind = current.kind === "package" ? "package" : "configuration";
-    const preview = await api("preview_" + applyKind, { id: current.id });
-    applyToken = preview.token;
-    const changes = preview.changes;
-    if (changes.every((change) => change.action === "add")) {
-      await commitProfile();
-      return;
-    }
-    $("#restore-summary").textContent = changes.length
-      ? changes.length +
-        " fichiers concernés. L’état précédent pourra être restauré."
-      : "Cette configuration est déjà appliquée.";
-    previewChanges = changes;
-    pageState.changes = 0;
-    view("apply", "Appliquer le profil");
-    renderChanges();
-    $("#confirm-apply").textContent = changes.length
-      ? "Confirmer et appliquer"
-      : "Terminer";
-  });
+$("#apply-profile").onclick = () => run(() => previewProfile());
+async function previewProfile(summary = "") {
+  applyKind = current.kind === "package" ? "package" : "configuration";
+  const preview = await api("preview_" + applyKind, { id: current.id });
+  applyToken = preview.token;
+  const changes = preview.changes;
+  if (!summary && changes.every((change) => change.action === "add")) {
+    await commitProfile();
+    return;
+  }
+  $("#restore-summary").textContent = summary || (changes.length
+    ? changes.length +
+      " fichiers concernés. L’état précédent pourra être restauré."
+    : "Cette configuration est déjà appliquée.");
+  previewChanges = changes;
+  pageState.changes = 0;
+  view("apply", "Appliquer le profil");
+  renderChanges();
+  $("#confirm-apply").textContent = changes.length
+    ? "Confirmer et appliquer"
+    : "Terminer";
+}
+function graphicsLabel() {
+  const citizen = recognition?.files?.some(f => /^citizen\//i.test(f.relative));
+  const shaders = candidates.some(f => f.rule?.kind === "Pack ReShade");
+  return citizen ? (shaders ? "Citizen + ReShade" : "Citizen") :
+    shaders ? "ReShade seul" : "Pack";
+}
+
+async function dropSources(paths) {
+  const home = !$("#app").classList.contains("manage");
+  if (state.pending || !paths?.length) return;
+  await addSources(paths);
+  if (!home || !recognition?.ready || graphicsLabel() === "Pack") return;
+  const label = graphicsLabel();
+  const base = (paths[0].split(/[\\/]/).pop().replace(/\.zip$/i, "").trim() || label).slice(0, 54);
+  let name = base;
+  for (let i = 2; state.profiles.some(p => p.name.toLowerCase() === name.toLowerCase()); i++)
+    name = base + " (" + i + ")";
+  status("Préparation du profil…");
+  const response = await api("save_package", { id: null, name, installation: "" });
+  state = response.state;
+  await showProfile(state.profiles.find(p => p.id === response.id));
+  const note = recognition.warnings.join(" ");
+  const summary = (recognition.excluded && label !== "Citizen") || note
+    ? `${label} · Fichiers retenus : ${candidates.length} · Exclus : ${recognition.excluded}. ${note}`
+    : "";
+  status("");
+  await previewProfile(summary);
+  if (!summary && recognition.excluded) {
+    const prefix = applyToken ? label : "Profil appliqué";
+    status(`${prefix} · ${recognition.excluded} fichiers ignorés`);
+  }
+}
 async function commitProfile() {
+  status("Sauvegarde et installation en cours…");
   state = await api(
     applyKind === "package" ? "apply_package" : "commit_configuration",
     { token: applyToken },
@@ -1041,7 +1081,7 @@ async function init() {
       $("#app").classList.contains("manage")
         ? $("#profiles-panel").classList.add("dragging")
         : $("#install-panel").classList.add("dragging");
-    if (type === "drop" && !busy) run(() => addSources(paths));
+    if (type === "drop" && !busy) run(() => dropSources(paths));
   });
 }
 let updateVersion = null;

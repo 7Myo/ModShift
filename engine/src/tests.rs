@@ -1539,8 +1539,10 @@ fn root_wrapper_graphics_paths_preserve_citizen_and_refuse_executables() -> Resu
     f.engine.preview_import(&exported)?;
     assert_eq!(f.engine.recognize_import("")?["ready"], true);
     fs::write(pack.join("citizen/inject.dll"), b"MZ")?;
-    f.engine.preview_import(&[pack])?;
-    assert!(f.engine.save_package(None, "Unsafe", "").is_err());
+    let preview = f.engine.preview_import(&[pack])?;
+    assert!(preview.candidates.iter().all(|f| !f.name.ends_with(".dll")));
+    assert_eq!(preview.candidates.len(), 1);
+    assert_eq!(preview.excluded, 2);
     Ok(())
 }
 
@@ -1931,7 +1933,14 @@ fn mixed_reshade_zip_uses_existing_client_and_restores_preset() -> Result<()> {
     let mut archive = ZipWriter::new(File::create(&zip)?);
     for (name, data) in [
         ("ReShade.ini", "[GENERAL]\nPresetPath=.\\Daily.ini"),
-        ("Daily.ini", "Techniques=Clarity@Clarity.fx"),
+        (
+            "Daily.ini",
+            "Techniques=QuantV@QuantV.fx,Clarity@Clarity.fx",
+        ),
+        ("QuantV.addon", "code"),
+        ("reshade-shaders/Shaders/QuantV.fx", "unsupported"),
+        ("citizen/common/data/visualsettings.dat", "graphics"),
+        ("citizen/common/shaders/db/alpha.sps", ""),
         ("dxgi.dll", "old"),
         ("other.addon", "code"),
         ("citizen/common/data/gameconfig.xml", "old"),
@@ -1945,20 +1954,54 @@ fn mixed_reshade_zip_uses_existing_client_and_restores_preset() -> Result<()> {
     }
     drop(archive.finish()?);
     let preview = f.engine.preview_import(&[zip])?;
-    assert_eq!(preview.excluded, 6);
+    assert_eq!(preview.excluded, 8);
+    assert!(preview.warnings.iter().any(|w| w.contains("QuantV")));
     let id = f.engine.save_package(None, "Daily", &f.fivem_id)?;
     apply_client_package(&mut f, &id)?;
     assert_eq!(fs::read(plugins.join("dxgi.dll"))?, b"MZexisting");
     assert_eq!(fs::read_to_string(plugins.join("ReShade.ini"))?, config);
     assert_eq!(
         fs::read(plugins.join("ReShadePreset.ini"))?,
-        b"Techniques=Clarity@Clarity.fx"
+        b"Techniques=Clarity@Clarity.fx\n"
     );
     assert!(!plugins.join("other.addon").exists());
     let sources = f.engine.package_sources(&id)?;
-    assert_eq!(f.engine.preview_import(&sources)?.candidates.len(), 3);
+    assert_eq!(f.engine.preview_import(&sources)?.candidates.len(), 5);
+    assert_eq!(
+        fs::read(f.fivem.join("citizen/common/data/visualsettings.dat"))?,
+        b"graphics"
+    );
+    assert!(f.fivem.join("citizen/common/shaders/db/alpha.sps").exists());
+    assert!(!plugins.join("reshade-shaders/Shaders/QuantV.fx").exists());
     f.engine.undo_direct()?;
     assert_eq!(fs::read(plugins.join("ReShadePreset.ini"))?, b"Techniques=");
     assert!(!plugins.join("reshade-shaders/Shaders/Clarity.fx").exists());
+    Ok(())
+}
+
+#[test]
+fn citizen_folder_excludes_runtime_and_keeps_visual_overrides() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let c = f.temp.path().join("citizen");
+    fs::create_dir_all(c.join("common/data/levels/gta5"))?;
+    fs::write(c.join("common/data/gameconfig.xml"), "client")?;
+    fs::write(c.join("version.txt"), "old")?;
+    fs::write(c.join("module.addon"), "code")?;
+    assert!(f.engine.preview_import(std::slice::from_ref(&c)).is_err());
+    fs::write(c.join("common/data/levels/gta5/weather.xml"), "<weather/>")?;
+    let p = f.engine.preview_import(&[c])?;
+    assert_eq!(p.candidates.len(), 1);
+    let id = f.engine.save_package(None, "Citizen", &f.fivem_id)?;
+    apply_client_package(&mut f, &id)?;
+    assert!(f
+        .fivem
+        .join("citizen/common/data/levels/gta5/weather.xml")
+        .exists());
+    assert!(!f.fivem.join("citizen/version.txt").exists());
+    f.engine.undo_direct()?;
+    assert!(!f
+        .fivem
+        .join("citizen/common/data/levels/gta5/weather.xml")
+        .exists());
     Ok(())
 }

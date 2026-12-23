@@ -32,6 +32,7 @@ pub(crate) struct Candidate {
 pub(crate) struct Draft {
     pub candidates: Vec<Candidate>,
     pub excluded: usize,
+    pub warnings: Vec<String>,
     _storage: TempDir,
 }
 
@@ -48,25 +49,166 @@ impl Draft {
             bytes: 0,
             claims: 0,
         };
+        // Filter only after extraction so IDs of temporary files never collide.
+        let mut lengths = Vec::new();
         for source in sources {
+            let start = builder.files.len();
             builder.add_source(&paths::root(source)?)?;
+            lengths.push(builder.files.len() - start);
         }
-        ensure!(!builder.files.is_empty(), "Aucun fichier à importer.");
         let count = builder.files.len();
-        if sources.len() == 1 {
-            select_reshade(&mut builder.files)?;
+        let mut all = builder.files.into_iter();
+        let mut candidates = Vec::new();
+        let mut warnings = Vec::new();
+        for n in lengths {
+            let mut group = all.by_ref().take(n).collect::<Vec<_>>();
+            select_graphics(&mut group, &mut warnings)?;
+            candidates.extend(group);
+        }
+        ensure!(
+            !candidates.is_empty(),
+            "Aucun fichier compatible. {}",
+            warnings.join(" ")
+        );
+        for (id, file) in candidates.iter_mut().enumerate() {
+            file.id = id;
         }
         Ok(Self {
-            excluded: count - builder.files.len(),
-            candidates: builder.files,
+            excluded: count - candidates.len(),
+            candidates,
+            warnings,
             _storage: temp,
         })
     }
 }
 
+// Distinguish client overrides from files shipped by FiveM itself.
+fn citizen_asset(path: &str) -> bool {
+    let Some((_, tail)) = path
+        .split_once("citizen/")
+        .filter(|(p, _)| p.is_empty() || p.ends_with('/'))
+    else {
+        return false;
+    };
+    if tail.starts_with("common/shaders/db/") {
+        return tail.ends_with(".sps");
+    }
+    if matches!(
+        tail,
+        "common/data/gameconfig.xml"
+            | "common/data/gta5_cache_y.dat"
+            | "common/data/ui/pausemenu.xml"
+            | "platform/audio/config/categories.dat22.rel"
+    ) || tail.starts_with("platform/data/control/")
+    {
+        return false;
+    }
+    (tail.starts_with("common/data/")
+        || tail.starts_with("platform/data/")
+        || tail.starts_with("platform/textures/"))
+        && matches!(
+            tail.rsplit('.').next(),
+            Some(
+                "dat"
+                    | "meta"
+                    | "xml"
+                    | "ymt"
+                    | "ytd"
+                    | "ydr"
+                    | "ydd"
+                    | "yft"
+                    | "ypt"
+                    | "ymap"
+                    | "ytyp"
+                    | "ybn"
+                    | "gfx"
+                    | "fxc"
+            )
+        )
+}
+
+fn select_graphics(files: &mut Vec<Candidate>, warnings: &mut Vec<String>) -> Result<()> {
+    if files.is_empty() || files.iter().any(|f| f.rule.kind == "Ressource serveur") {
+        return Ok(());
+    }
+    let mut citizen = false;
+    for f in files.iter_mut() {
+        if f.source.eq_ignore_ascii_case("citizen")
+            && !f.name.to_ascii_lowercase().starts_with("citizen/")
+        {
+            f.name = format!("citizen/{}", f.name);
+        }
+        let path = f.name.to_ascii_lowercase();
+        citizen |= path.starts_with("citizen/") || path.contains("/citizen/");
+    }
+    let mut graphics = Vec::new();
+    if citizen {
+        let (assets, rest): (Vec<_>, Vec<_>) = std::mem::take(files).into_iter().partition(|f| {
+            citizen_asset(&f.name.to_ascii_lowercase()) || f.rule.game == Some(crate::Game::FiveM)
+        });
+        graphics = assets;
+        *files = rest;
+        if !graphics
+            .iter()
+            .any(|f| citizen_asset(&f.name.to_ascii_lowercase()))
+        {
+            warnings.push(
+                "Aucun remplacement graphique Citizen. Le pack Citizen en place restera actif."
+                    .into(),
+            );
+        }
+    }
+    // ReShade can be in plugins/, a ZIP wrapper, or beside citizen/.
+    let configs: Vec<_> = files
+        .iter()
+        .filter_map(|f| {
+            let (base, file) = f
+                .name
+                .rsplit_once('/')
+                .map_or(("", f.name.as_str()), |(p, n)| (&f.name[..p.len() + 1], n));
+            (file.eq_ignore_ascii_case("ReShade.ini")
+                && files.iter().any(|s| {
+                    s.name.to_ascii_lowercase().starts_with(&format!(
+                        "{}reshade-shaders/shaders/",
+                        base.to_ascii_lowercase()
+                    ))
+                }))
+            .then(|| base.to_owned())
+        })
+        .collect();
+    ensure!(
+        configs.len() <= 1,
+        "Plusieurs configurations ReShade. Déposez un seul pack."
+    );
+    if let Some(base) = configs.first() {
+        files.retain_mut(|f| {
+            if let Some(rel) = f.name.strip_prefix(base) {
+                f.name = rel.into();
+                true
+            } else {
+                false
+            }
+        });
+    }
+    if !files.is_empty() {
+        if let Err(err) = select_reshade(files, warnings) {
+            if graphics.is_empty() {
+                return Err(err);
+            }
+            warnings.push(format!("ReShade ignoré. {err}"));
+            files.clear();
+        }
+    }
+    if citizen {
+        files.retain(|f| f.rule.kind == "Pack ReShade");
+        files.append(&mut graphics);
+    }
+    Ok(())
+}
+
 // Only activate a self-contained ReShade preset. Never copy the sender's
 // runtime, configuration (which may contain commands), or client files.
-fn select_reshade(files: &mut Vec<Candidate>) -> Result<()> {
+fn select_reshade(files: &mut Vec<Candidate>, warnings: &mut Vec<String>) -> Result<()> {
     let exported = "FiveM/plugins/";
     let preset = if let Some(config) = files
         .iter()
@@ -109,6 +251,18 @@ fn select_reshade(files: &mut Vec<Candidate>) -> Result<()> {
     let text = fs::read_to_string(&active.path)?;
     let techniques = crate::compat::get(text.trim_start_matches('\u{feff}'), "", "Techniques")
         .context("Techniques ReShade absentes.")?;
+    let addons: BTreeSet<_> = files
+        .iter()
+        .filter_map(|f| {
+            f.name
+                .to_ascii_lowercase()
+                .rsplit('/')
+                .next()?
+                .strip_suffix(".addon")
+                .map(str::to_owned)
+        })
+        .collect();
+    let mut keep = Vec::new();
     let mut effects = BTreeSet::new();
     for t in techniques.split(',') {
         let (_, fx) = t
@@ -119,7 +273,27 @@ fn select_reshade(files: &mut Vec<Candidate>) -> Result<()> {
             fx.to_ascii_lowercase().ends_with(".fx"),
             "Effet ReShade invalide."
         );
-        effects.insert(fx.to_ascii_lowercase());
+        let lower = fx.to_ascii_lowercase();
+        let stem = lower.trim_end_matches(".fx");
+        if stem == "quantv" || stem.starts_with("quantv_") || addons.contains(stem) {
+            warnings.push(format!("{fx} ignoré (module externe)."));
+            continue;
+        }
+        keep.push(t.trim());
+        effects.insert(lower);
+    }
+    ensure!(
+        !effects.is_empty(),
+        "Aucun effet ReShade autonome compatible."
+    );
+    if keep.len() != techniques.split(',').count() {
+        let filtered = crate::compat::set(
+            text.trim_start_matches('\u{feff}'),
+            "",
+            "Techniques",
+            &keep.join(","),
+        );
+        fs::write(&active.path, filtered)?;
     }
     let resources: BTreeMap<_, _> = files
         .iter()
@@ -199,8 +373,8 @@ fn select_reshade(files: &mut Vec<Candidate>) -> Result<()> {
         f.rule.message = "Effets actifs et ressources pour ReShade déjà installé sur FiveM.";
         true
     });
-    for (id, file) in files.iter_mut().enumerate() {
-        file.id = id;
+    for file in files.iter_mut() {
+        file.bytes = fs::metadata(&file.path)?.len();
     }
     Ok(())
 }

@@ -92,6 +92,13 @@ async function boot(page, mode = "normal") {
                   },
                 ],
               };
+            if (r.action === "recognize_import" && mode === "citizen-drop")
+              return { ready: true, files: [{ relative: "citizen/common/data/visualsettings.dat" }] };
+            if (r.action === "recognize_import" && mode === "shader-drop")
+              return { ready: true, files: [{ relative: "plugins/ReShadePreset.ini" }] };
+            if (r.action === "preview_import" && mode === "shader-drop")
+              return { candidates: [{ name: "ReShadePreset.ini", rule: { kind: "Pack ReShade" } }],
+                excluded: 1088, warnings: ["Aucun remplacement graphique Citizen. Le pack Citizen en place restera actif.", "QuantV.fx ignoré (module externe)."] };
             if (r.action === "recognize_import" && mode === "auto")
               return { ready: true, files: [] };
             if (r.action === "folder_base") {
@@ -147,7 +154,7 @@ async function boot(page, mode = "normal") {
                 token: "bound-preview",
                 changes: [
                   { path: "mods/tracers.rpf", action: "add" },
-                  { path: "mods/weapons.rpf", action: mode === "add-only" ? "add" : "replace" },
+                  { path: "mods/weapons.rpf", action: ["add-only", "citizen-drop"].includes(mode) ? "add" : "replace" },
                 ],
               };
             if (r.action === "apply_package") {
@@ -881,4 +888,26 @@ test("action icons stay centered and motion controls follow the preference", asy
   await expect(page.locator("#motion-choice")).toHaveAttribute("aria-pressed", "true");
   expect(await page.locator("#motion-state").evaluate(el =>
     getComputedStyle(el, "::after").transitionDuration)).toBe("0s");
+});
+
+test("dropping a Citizen pack at home applies additions without a naming wizard", async ({ page }) => {
+  await boot(page, "citizen-drop");
+  await page.evaluate(() => window.testDrop({payload:{type:"drop", paths:["C:\\packs\\citizen"]}}));
+  await expect(page.locator("#undo")).toBeVisible();
+  expect(await page.evaluate(() => window.requests.find(r => r.action === "save_package").name)).toBe("citizen");
+  expect(await page.evaluate(() => window.requests.filter(r => r.action === "apply_package").length)).toBe(1);
+});
+
+test("drop reports a missing Citizen override before applying ReShade", async ({ page }) => {
+  await page.setViewportSize({width:390,height:350});
+  await boot(page, "shader-drop");
+  await page.evaluate(() => window.testDrop({payload:{type:"drop", paths:["C:\\packs\\daily.zip"]}}));
+  await expect(page.locator("#restore-summary")).toContainText("ReShade seul");
+  await expect(page.locator("#restore-summary")).toContainText("QuantV.fx ignoré");
+  await page.waitForTimeout(380);
+  await assertNoScroll(page);
+  expect(await page.evaluate(() => window.requests.some(r => r.action === "apply_package"))).toBe(false);
+  await page.screenshot({path:"artifacts/drop-summary.png"});
+  await page.locator("#confirm-apply").click();
+  await expect(page.locator("#undo")).toBeVisible();
 });

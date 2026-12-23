@@ -8,6 +8,12 @@ Une fenêtre de 800 × 600 au lancement, centrée et redimensionnable. Deux pann
 
 [Galerie de captures actualisées](docs/screenshots/v1.5.0/README.md).
 
+## Déposer un pack FiveM
+
+Fermez FiveM. Déposez le dossier `citizen` ou un ZIP graphique sur l’accueil. ModShift crée le profil automatiquement et applique les ajouts compatibles. Vérifiez l’aperçu en cas de remplacement, de retrait ou d’avertissement. **Parcourir** conserve le parcours manuel. **Revenir en arrière** restaure la dernière opération.
+
+Les données graphiques reconnues de Citizen (météo, timecycle, effets, fichiers SPS du dossier de shaders) sont traitées avec les effets ReShade compatibles. Les composants internes de FiveM et les modules natifs sont exclus. ModShift retire QuantV et les effets portant le nom des modules `.addon` détectés de la liste des techniques actives, dans la copie du préréglage. Si l’archive contient seulement les fichiers standard de Citizen et des effets ReShade, l’ancien rendu Citizen reste en place. Les fichiers externes absents du pack ne sont pas effacés.
+
 ## Créer un profil
 
 1. Cliquez sur **Fichiers**, **Dossiers** ou **Nouveau profil**. Vous pouvez aussi déposer vos fichiers.

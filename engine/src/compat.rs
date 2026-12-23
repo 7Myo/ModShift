@@ -51,7 +51,7 @@ pub(crate) fn get(text: &str, section: &str, key: &str) -> Option<String> {
     }
     None
 }
-fn set(text: &str, section: &str, key: &str, value: &str) -> String {
+pub(crate) fn set(text: &str, section: &str, key: &str, value: &str) -> String {
     let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
     let mut current = "";
     let mut insert = if section.is_empty() { Some(0) } else { None };
@@ -304,25 +304,29 @@ impl Engine {
         });
         if let Some(relative) = citizen {
             ensure!(
-                matches!(
-                    extension,
-                    "dat"
-                        | "xml"
-                        | "meta"
-                        | "ymt"
-                        | "ytd"
-                        | "ydr"
-                        | "ydd"
-                        | "yft"
-                        | "ypt"
-                        | "ymap"
-                        | "ytyp"
-                        | "ybn"
-                        | "rpf"
-                        | "gfx"
-                        | "fxc"
-                        | "txt"
-                ),
+                (extension == "sps"
+                    && relative
+                        .to_ascii_lowercase()
+                        .starts_with("citizen/common/shaders/db/"))
+                    || matches!(
+                        extension,
+                        "dat"
+                            | "xml"
+                            | "meta"
+                            | "ymt"
+                            | "ytd"
+                            | "ydr"
+                            | "ydd"
+                            | "yft"
+                            | "ypt"
+                            | "ymap"
+                            | "ytyp"
+                            | "ybn"
+                            | "rpf"
+                            | "gfx"
+                            | "fxc"
+                            | "txt"
+                    ),
                 "Ressource citizen non reconnue : {name}"
             );
             let id = self.pick_installation(

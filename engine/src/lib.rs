@@ -156,6 +156,7 @@ pub struct Selection {
 
 #[derive(Serialize)]
 pub struct ImportPreview {
+    warnings: Vec<String>,
     excluded: usize,
     candidates: Vec<Candidate>,
 }
@@ -473,8 +474,31 @@ impl Engine {
             }),
             "Sélectionnez un fichier ou un dossier hors des données ModShift."
         );
-        let draft = Draft::read(&self.data.join("drafts"), sources)?;
+        let mut draft = Draft::read(&self.data.join("drafts"), sources)?;
+        // A missing local ReShade runtime must not block usable Citizen data.
+        if draft.candidates.iter().any(|f| {
+            f.rule.kind != "Pack ReShade"
+                && self
+                    .route_file(f, "")
+                    .is_ok_and(|r| r.relative.to_lowercase().starts_with("citizen/"))
+        }) {
+            if let Some(error) = draft
+                .candidates
+                .iter()
+                .find(|f| f.rule.kind == "Pack ReShade")
+                .and_then(|f| self.route_file(f, "").err())
+            {
+                let n = draft.candidates.len();
+                draft.candidates.retain(|f| f.rule.kind != "Pack ReShade");
+                draft.excluded += n - draft.candidates.len();
+                draft.warnings.push(format!("ReShade ignoré. {error}"));
+                for (id, file) in draft.candidates.iter_mut().enumerate() {
+                    file.id = id;
+                }
+            }
+        }
         let preview = ImportPreview {
+            warnings: draft.warnings.clone(),
             excluded: draft.excluded,
             candidates: draft.candidates.clone(),
         };
