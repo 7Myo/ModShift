@@ -309,7 +309,26 @@ impl Engine {
                     && import::citizen_asset(&s.destination.relative.to_ascii_lowercase())
             });
         let token = Uuid::new_v4().to_string();
-        let changes: Vec<_> = steps.iter().map(|s| json!({"path":s.destination.relative,"action":if s.after.is_none(){"remove"}else if s.before.is_some(){"replace"}else{"add"}})).collect();
+        let mut changes = Vec::new();
+        for step in &steps {
+            let installation = self.installation(&step.destination.installation)?;
+            let game = match installation.game {
+                Game::FiveM => "FiveM",
+                Game::Legacy => "GTA V Legacy",
+                Game::Enhanced => "GTA V Enhanced",
+            };
+            let action = if step.after.is_none() {
+                "remove"
+            } else if step.before.is_some() {
+                "replace"
+            } else {
+                "add"
+            };
+            changes.push(json!({
+                "game": game, "root": installation.root,
+                "path": step.destination.relative, "action": action
+            }));
+        }
         self.package_plan = Some(PackagePlan {
             token: token.clone(),
             profile: id.into(),

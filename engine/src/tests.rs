@@ -2138,3 +2138,67 @@ fn full_citizen_preserves_separate_managed_reshade() -> Result<()> {
     assert_eq!(f.engine.snapshot().applied_profile.as_ref(), Some(&layer));
     Ok(())
 }
+
+#[test]
+fn mixed_drop_survives_restart_and_undo_restores_both_games() -> Result<()> {
+    let mut f = Fixture::new()?;
+    let audio = "x64/audio/sfx/WEAPONS_PLAYER.rpf";
+    let fx = "citizen/common/data/effects/bloodfx.dat";
+    let originals = synthetic_rpf("original sound");
+    let replacement = synthetic_rpf("new sound");
+    for root in [&f.legacy, &f.enhanced] {
+        fs::create_dir_all(root.join("x64/audio/sfx"))?;
+        fs::write(root.join(audio), &originals)?;
+    }
+    fs::write(
+        f.fivem.join("CitizenFX.ini"),
+        format!("[Game]\nIVPath={}\n", f.legacy.display()),
+    )?;
+    let src = f.temp.path().join("Téléchargements");
+    fs::create_dir_all(&src)?;
+    fs::write(src.join("WEAPONS_PLAYER.rpf"), &replacement)?;
+    fs::write(src.join("bloodfx.dat"), b"new effects")?;
+    write_fivem(
+        &src.join("tracers.rpf"),
+        "first",
+        "tracers.rpf",
+        "tracers.ytd",
+    )?;
+    f.engine.preview_import(&[src.clone()])?;
+    let routes = f.engine.recognize_import("")?;
+    assert_eq!(routes["ready"], true, "{routes:#}");
+    let id = f.engine.save_package(None, "Mix", "")?;
+    fs::remove_dir_all(src)?;
+    let preview = f.engine.preview_package(&id)?;
+    let changes = preview["changes"].as_array().unwrap();
+    assert_eq!(changes.len(), 3);
+    assert!(changes
+        .iter()
+        .any(|c| c["game"] == "GTA V Legacy" && c["path"] == audio && c["action"] == "replace"));
+    assert_eq!(
+        changes
+            .iter()
+            .filter(|c| c["game"] == "FiveM" && c["action"] == "add")
+            .count(),
+        2
+    );
+    assert_eq!(fs::read(f.legacy.join(audio))?, originals);
+    assert!(!f.fivem.join(fx).exists());
+    f.engine.apply_package(preview["token"].as_str().unwrap())?;
+    assert_eq!(fs::read(f.legacy.join(audio))?, replacement);
+    assert_eq!(fs::read(f.enhanced.join(audio))?, originals);
+    assert_eq!(fs::read(f.fivem.join(fx))?, b"new effects");
+    assert!(f.fivem.join("mods/tracers.rpf").is_file());
+    drop(f.engine);
+    let mut engine = Engine::open(&f.data)?;
+    engine.undo_direct()?;
+    assert_eq!(fs::read(f.legacy.join(audio))?, originals);
+    assert_eq!(fs::read(f.enhanced.join(audio))?, originals);
+    assert!(!f.fivem.join(fx).exists());
+    assert!(!f.fivem.join("mods/tracers.rpf").exists());
+    assert_eq!(
+        fs::read(f.legacy.join("GTA5.exe"))?,
+        b"synthetic executable marker"
+    );
+    Ok(())
+}
