@@ -88,3 +88,14 @@ Le raffinement final 1.4.3 vérifie le remplissage intégral des cartes et le la
 - Test complémentaire de l’interface reliée au moteur sur disque avec deux profils graphiques, puis deux profils mixtes, en dossier et en ZIP. [Captures et protocole](docs/screenshots/v1.6.0/README.md).
 - Le test Rust `mixed_drop_survives_restart_and_undo_restores_both_games` vérifie un même dossier contenant Citizen, BloodFX, un RPF client et une archive audio. Il supprime les sources après enregistrement, contrôle les deux installations et l’édition Enhanced témoin, rouvre le moteur et annule.
 - Avant diffusion de packs réels, contrôler le rendu graphique et audio en jeu sur Windows avec des archives préparées pour la version du client.
+
+Après publication, quatre scénarios supplémentaires portent la suite Linux à 81 tests. Exécuter `cargo test --locked -p modshift-engine` à la racine du dépôt.
+
+| Scénario | Contrôle |
+| --- | --- |
+| `wrapped_zip_keeps_gta_audio_beside_citizen` | Le ZIP avec sous-dossier conserve les deux destinations et l’audio original reste intact pendant l’aperçu. |
+| `mixed_switch_rechecks_audio_before_touching_citizen` | Une modification externe après l’aperçu bloque aussi l’écriture graphique. |
+| `mixed_profiles_toggle_together_without_duplicate_backups` | Six bascules changent les deux fichiers et réutilisent les sauvegardes. |
+| `mixed_undo_after_restart_restores_the_previous_profile` | Après réouverture, l’annulation rétablit les fichiers et le profil actif. |
+
+Le [build Windows publié](https://github.com/7Myo/ModShift/actions/runs/52414161626) a passé 79 tests moteur. La [suite d’interface](https://github.com/7Myo/ModShift/actions/runs/52414161620) a passé 48 tests. Le SHA-256 de l’installateur téléchargé correspond à celui du build et du fichier de contrôle publié.

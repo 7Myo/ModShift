@@ -19,6 +19,12 @@ Un pack audio peut remplacer une archive complète dans le dossier du jeu, par e
 
 ![Aperçu FiveM et GTA V](docs/screenshots/v1.6.0/mix-confirm.png)
 
+### Vérifier une bascule avant de lancer le jeu
+
+Avec les jeux fermés, ouvrez **ⓘ** sur chaque profil et repérez un fichier commun dont le contenu diffère. Appliquez le premier profil, puis le second. **Revenir en arrière** doit rétablir le contenu du premier. Si un autre outil a modifié un fichier, conservez-en une copie et identifiez la modification avant de réessayer.
+
+Les [essais sur disque](VALIDATION.md#160--profils-et-dépôts-mixtes) couvrent notamment les profils mixtes Jour et Nuit, le retour arrière après redémarrage et un conflit externe. La vérification des fichiers ne garantit pas la compatibilité d’un mod avec votre version du jeu.
+
 ## Packs graphiques
 
 Lors du dépôt d’un pack Citizen seul, ModShift sauvegarde les fichiers graphiques reconnus dans **Mes profils** avant de remplacer le pack. Un profil de contenu identique est réutilisé. Sinon, le nouveau profil de sauvegarde s’appelle **Citizen · Sauvegarde 1**, puis 2, etc. Les anciens fichiers graphiques absents du nouveau pack sont retirés en premier. Les chemins communs sont remplacés de façon atomique. Pour restaurer le pack précédent, choisissez son profil puis **Appliquer**.
@@ -61,6 +67,8 @@ Les anciens profils et références de base sont conservés dans les données lo
 Le détail affiche le nom, les chemins et le format des fichiers. Aucune prédiction d’effet en jeu n’est affichée.
 
 ## Installation et mises à jour
+
+Pour vérifier le téléchargement, ouvrez PowerShell dans le dossier du fichier et lancez `Get-FileHash .\ModShift_1.6.0_x64-setup.exe -Algorithm SHA256`. Comparez le résultat avec [SHA256SUMS.txt](https://github.com/7Myo/ModShift/releases/download/v1.6.0/SHA256SUMS.txt). En cas de différence, ne lancez pas le fichier.
 
 Ouvrez l’installateur Windows x64 et lancez ModShift depuis le menu Démarrer. WebView2 est nécessaire ; l’assistant prévoit son installation si besoin. Aucun compte n’est nécessaire.
 
