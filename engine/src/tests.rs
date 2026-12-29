@@ -2260,3 +2260,25 @@ fn wrapped_zip_keeps_gta_audio_beside_citizen() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn mixed_switch_rechecks_audio_before_touching_citizen() -> Result<()> {
+    let mut f = mixed_installation()?;
+    let day = import_mixed_zip(&mut f, "Jour")?;
+    apply_client_package(&mut f, &day)?;
+    let night = import_mixed_zip(&mut f, "Nuit")?;
+    let preview = f.engine.preview_package(&night)?;
+    let audio = f.legacy.join("x64/audio/sfx/WEAPONS_PLAYER.rpf");
+    fs::write(&audio, synthetic_rpf("external"))?;
+    assert!(f
+        .engine
+        .apply_package(preview["token"].as_str().unwrap())
+        .is_err());
+    assert_eq!(fs::read(audio)?, synthetic_rpf("external"));
+    assert_eq!(
+        fs::read(f.fivem.join("citizen/common/data/visualsettings.dat"))?,
+        b"Jour"
+    );
+    assert_eq!(f.engine.snapshot().applied_profile.as_ref(), Some(&day));
+    Ok(())
+}
