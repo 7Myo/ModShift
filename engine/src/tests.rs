@@ -2213,3 +2213,50 @@ fn mixed_drop_survives_restart_and_undo_restores_both_games() -> Result<()> {
     );
     Ok(())
 }
+
+fn import_mixed_zip(f: &mut Fixture, name: &str) -> Result<String> {
+    let source = f.temp.path().join(format!("{name}.zip"));
+    let mut zip = ZipWriter::new(File::create(&source)?);
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    zip.start_file("Pack/citizen/common/data/visualsettings.dat", options)?;
+    zip.write_all(name.as_bytes())?;
+    zip.start_file("Pack/WEAPONS_PLAYER.rpf", options)?;
+    zip.write_all(&synthetic_rpf(name))?;
+    zip.finish()?;
+    let preview = f.engine.preview_import(&[source])?;
+    assert_eq!(preview.candidates.len(), 2);
+    assert_eq!(preview.excluded, 0);
+    assert_eq!(f.engine.recognize_import("")?["ready"], true);
+    f.engine.save_package(None, name, "")
+}
+
+fn mixed_installation() -> Result<Fixture> {
+    let f = Fixture::new()?;
+    fs::create_dir_all(f.legacy.join("x64/audio/sfx"))?;
+    fs::write(
+        f.legacy.join("x64/audio/sfx/WEAPONS_PLAYER.rpf"),
+        synthetic_rpf("original"),
+    )?;
+    Ok(f)
+}
+
+#[test]
+fn wrapped_zip_keeps_gta_audio_beside_citizen() -> Result<()> {
+    let mut f = mixed_installation()?;
+    let id = import_mixed_zip(&mut f, "Jour")?;
+    let preview = f.engine.preview_package(&id)?;
+    let audio = f.legacy.join("x64/audio/sfx/WEAPONS_PLAYER.rpf");
+    assert_eq!(fs::read(&audio)?, synthetic_rpf("original"));
+    assert!(preview["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["action"] == "replace" && c["managed"] == false && c["game"] == "GTA V Legacy"));
+    f.engine.apply_package(preview["token"].as_str().unwrap())?;
+    assert_eq!(fs::read(&audio)?, synthetic_rpf("Jour"));
+    assert_eq!(
+        fs::read(f.fivem.join("citizen/common/data/visualsettings.dat"))?,
+        b"Jour"
+    );
+    Ok(())
+}
