@@ -34,6 +34,7 @@ const targets = () =>
     (t, i, all) =>
       all.findIndex((x) => x.root.toLowerCase() === t.root.toLowerCase()) === i,
   );
+const fileCount = n => n === 1 ? "1 fichier" : n.toLocaleString("fr-FR") + " fichiers";
 const pageState = {};
 let inspectFields = [],
   inspectPages = [],
@@ -490,7 +491,7 @@ function render() {
           ? "Dernier profil appliqué"
           : p.kind === "saved"
             ? "Configuration sauvegardée"
-            : (state.profile_sizes?.[p.id] || 0) + " fichiers · Appliquer";
+            : fileCount(state.profile_sizes?.[p.id] || 0) + " · Appliquer";
       text.append(name, hint);
       const arrow = document.createElement("span");
       arrow.className = "row-arrow";
@@ -625,7 +626,7 @@ function backupOffer() {
   $("#backup-current").dataset.base = base?.id || "";
 }
 function renderSources() {
-  $("#source-count").textContent = candidates.length + " fichiers";
+  $("#source-count").textContent = fileCount(candidates.length);
   const list = $("#source-list");
   list.replaceChildren();
   paginate(
@@ -734,8 +735,7 @@ $("#back-sources").onclick = () =>
 $("#continue-target").onclick = () => {
   view("name", editing ? "Modifier le profil" : "Nouveau profil");
   $("#save-summary").textContent =
-    candidates.length +
-    " fichiers · " +
+    fileCount(candidates.length) + " · " +
     (recognition?.excluded
       ? `${graphicsLabel()} · ${recognition.excluded} exclus`
       : recognition?.ready
@@ -779,8 +779,7 @@ async function previewProfile(summary = "", switching = false) {
   }
   const saved = previousCitizen ? `Ancien Citizen dans Mes profils · ${previousCitizen}. ` : "";
   $("#restore-summary").textContent = saved + (summary || (changes.length
-    ? changes.length +
-      " fichiers concernés. L’état précédent pourra être restauré."
+    ? fileCount(changes.length) + (changes.length === 1 ? " concerné." : " concernés.") + " L’état précédent pourra être restauré."
     : "Cette configuration est déjà appliquée."));
   previewChanges = changes;
   pageState.changes = 0;
@@ -827,7 +826,7 @@ async function dropSources(paths) {
     ? `${label} · Fichiers retenus : ${candidates.length} · Exclus : ${recognition.excluded}. ${note}`
     : "";
   status("");
-  await previewProfile(summary);
+  await previewProfile(summary, true);
 }
 async function commitProfile() {
   status(previousCitizen
@@ -997,7 +996,7 @@ async function previewCaches(id) {
   const preview = await api("preview_caches", { installation: id });
   cachePlan = preview;
   $("#cache-size").textContent = preview.files
-    ? `${preview.files.toLocaleString("fr-FR")} fichiers · ${(preview.bytes / 1048576).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`
+    ? `${fileCount(preview.files)} · ${(preview.bytes / 1048576).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`
     : "Les caches sont déjà vides.";
   $("#cache-size").title = preview.root;
   view("cache", "Vider les caches");

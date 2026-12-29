@@ -106,7 +106,7 @@ async function boot(page, mode = "normal") {
             if (r.action === "preview_import" && mode === "shader-drop")
               return { candidates: [{ name: "ReShadePreset.ini", rule: { kind: "Pack ReShade" } }],
                 excluded: 1088, warnings: ["Aucun remplacement graphique Citizen. Le pack Citizen en place restera actif.", "QuantV.fx ignoré (module externe)."] };
-            if (r.action === "recognize_import" && ["auto", "add-only", "audio-drop", "ambiguous-png"].includes(mode))
+            if (r.action === "recognize_import" && ["auto", "add-only", "audio-drop", "ambiguous-png", "switch"].includes(mode))
               return { ready: true, files: [] };
             if (r.action === "folder_base") {
               state.installations.push({
@@ -1010,4 +1010,12 @@ test("profile shortcut still previews an unmanaged replacement", async ({page}) 
   await page.getByRole("button", {name:"Pack Réaliste", exact:true}).click();
   await expect(page.locator("#confirm-apply")).toBeVisible();
   expect(await page.evaluate(() => window.requests.some(r => r.action === "apply_package"))).toBe(false);
+});
+
+test("a second drop can switch files already managed by ModShift", async ({page}) => {
+  await boot(page, "switch");
+  await page.evaluate(() => window.testDrop({payload:{type:"drop", paths:["D:\\Packs\\Jour.zip"]}}));
+  await expect(page.locator("#active-name")).toHaveText("Jour");
+  await expect(page.locator("#undo")).toBeVisible();
+  expect(await page.evaluate(() => window.requests.filter(r => r.action === "apply_package"))).toHaveLength(1);
 });
