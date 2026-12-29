@@ -2282,3 +2282,33 @@ fn mixed_switch_rechecks_audio_before_touching_citizen() -> Result<()> {
     assert_eq!(f.engine.snapshot().applied_profile.as_ref(), Some(&day));
     Ok(())
 }
+
+#[test]
+fn mixed_profiles_toggle_together_without_duplicate_backups() -> Result<()> {
+    let mut f = mixed_installation()?;
+    let day = import_mixed_zip(&mut f, "Jour")?;
+    apply_client_package(&mut f, &day)?;
+    let night = import_mixed_zip(&mut f, "Nuit")?;
+    for (profile, name) in [(&night, "Nuit"), (&day, "Jour")]
+        .into_iter()
+        .cycle()
+        .take(6)
+    {
+        let preview = f.engine.preview_package(profile)?;
+        let changes = preview["changes"].as_array().unwrap();
+        assert_eq!(changes.len(), 2);
+        assert!(changes.iter().all(|c| c["managed"] == true));
+        f.engine.apply_package(preview["token"].as_str().unwrap())?;
+        assert_eq!(
+            fs::read(f.legacy.join("x64/audio/sfx/WEAPONS_PLAYER.rpf"))?,
+            synthetic_rpf(name)
+        );
+        assert_eq!(
+            fs::read(f.fivem.join("citizen/common/data/visualsettings.dat"))?,
+            name.as_bytes()
+        );
+        assert_eq!(f.engine.snapshot().applied_profile.as_ref(), Some(profile));
+    }
+    assert_eq!(f.engine.state.profiles.len(), 4);
+    Ok(())
+}
