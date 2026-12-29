@@ -166,11 +166,14 @@ function renderChanges() {
               change.action
             ] +
             " · " +
-            change.path;
+            (change.game ? change.game + " · " : "") + change.path;
       row.textContent = text;
       row.title = text;
       row.onclick = () =>
-        showInspector([["Fichier concerné", text]], "apply", "Changements");
+        showInspector(
+          change.root ? [["Fichier concerné", text], ["Installation", change.root]] : [["Fichier concerné", text]],
+          "apply", "Changements",
+        );
       return row;
     },
     "changes",
@@ -451,7 +454,10 @@ function render() {
   $("#undo").hidden = !state.can_undo || state.pending;
   $("#recover").hidden = !state.pending;
   $("#browse").hidden = state.pending;
-  if (state.pending) {
+  if (!state.pending) {
+    $("#drop-title").textContent = "Déposez vos fichiers";
+    $("#drop-subtitle").textContent = "Un profil sera créé et les ajouts seront installés automatiquement.";
+  } else {
     $("#drop-title").textContent = "Installation interrompue";
     $("#drop-subtitle").textContent =
       "Récupérez les fichiers avant de continuer.";
@@ -746,14 +752,13 @@ $("#profile-form").onsubmit = (e) => {
 };
 $("#edit-profile").onclick = () => run(() => beginFiles([], current));
 $("#apply-profile").onclick = () => run(() => previewProfile());
-async function previewProfile(summary = "", droppedCitizen = false) {
+async function previewProfile(summary = "") {
   applyKind = current.kind === "package" ? "package" : "configuration";
   const preview = await api("preview_" + applyKind, { id: current.id });
   applyToken = preview.token;
   const changes = preview.changes;
   previousCitizen = preview.citizen_backup || null;
-  const swap = droppedCitizen && preview.citizen_only && previousCitizen;
-  if (!summary && (swap || changes.every((change) => change.action === "add"))) {
+  if (!summary && changes.every((change) => change.action === "add")) {
     await commitProfile();
     return;
   }
@@ -780,10 +785,16 @@ function graphicsLabel() {
 async function dropSources(paths) {
   const home = !$("#app").classList.contains("manage");
   if (state.pending || !paths?.length) return;
-  await addSources(paths);
-  if (!home || !recognition?.ready || graphicsLabel() === "Pack") return;
+  if (home) await beginFiles(paths);
+  else return addSources(paths);
+  if (!recognition?.ready) {
+    const blocked = recognition?.files?.filter(f => !f.ready && f.reason) || [];
+    if (blocked.length) showInspector(blocked.map(f => [f.name, f.reason]), "files", "Installation en attente");
+    return;
+  }
   const label = graphicsLabel();
-  const base = (paths[0].split(/[\\/]/).pop().replace(/\.zip$/i, "").trim() || label).slice(0, 54);
+  const first = paths[0].split(/[\\/]/).pop().replace(/\.[^.]+$/, "").trim();
+  const base = (first || label).slice(0, 52).trim() + (paths.length > 1 ? " +" + (paths.length - 1) : "");
   let name = base;
   for (let i = 2; state.profiles.some(p => p.name.toLowerCase() === name.toLowerCase()); i++)
     name = base + " (" + i + ")";
@@ -791,16 +802,17 @@ async function dropSources(paths) {
   const response = await api("save_package", { id: null, name, installation: "" });
   state = response.state;
   await showProfile(state.profiles.find(p => p.id === response.id));
-  const note = recognition.warnings.join(" ");
-  const summary = (recognition.excluded && label !== "Citizen") || note
+  const warnings = [...recognition.warnings];
+  if (candidates.some(f => f.rule?.kind === "Image PNG" &&
+      !/^(layer|crosshair|reticle)\.png$/i.test(f.name.split(/[\\/]/).pop()))) {
+    warnings.push("Vérifiez que l’image est bien un calque ReShade.");
+  }
+  const note = warnings.join(" ");
+  const summary = recognition.excluded || note
     ? `${label} · Fichiers retenus : ${candidates.length} · Exclus : ${recognition.excluded}. ${note}`
     : "";
   status("");
-  await previewProfile(summary, label === "Citizen");
-  if (!summary && recognition.excluded && !previousCitizen) {
-    const prefix = applyToken ? label : "Profil appliqué";
-    status(`${prefix} · ${recognition.excluded} fichiers ignorés`);
-  }
+  await previewProfile(summary);
 }
 async function commitProfile() {
   status(previousCitizen

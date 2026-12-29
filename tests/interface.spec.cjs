@@ -96,10 +96,12 @@ async function boot(page, mode = "normal") {
               return { ready: true, files: [{ relative: "citizen/common/data/visualsettings.dat" }] };
             if (r.action === "recognize_import" && mode === "shader-drop")
               return { ready: true, files: [{ relative: "plugins/ReShadePreset.ini" }] };
+            if (r.action === "preview_import" && mode === "ambiguous-png")
+              return { candidates: [{ name: "player.png", rule: { kind: "Image PNG" } }] };
             if (r.action === "preview_import" && mode === "shader-drop")
               return { candidates: [{ name: "ReShadePreset.ini", rule: { kind: "Pack ReShade" } }],
                 excluded: 1088, warnings: ["Aucun remplacement graphique Citizen. Le pack Citizen en place restera actif.", "QuantV.fx ignoré (module externe)."] };
-            if (r.action === "recognize_import" && mode === "auto")
+            if (r.action === "recognize_import" && ["auto", "add-only", "audio-drop", "ambiguous-png"].includes(mode))
               return { ready: true, files: [] };
             if (r.action === "folder_base") {
               state.installations.push({
@@ -149,6 +151,11 @@ async function boot(page, mode = "normal") {
               state.profile_sizes[id] = 2;
               return { id, state };
             }
+            if (r.action === "preview_package" && mode === "audio-drop")
+              return { token: "audio", changes: [
+                { game: "GTA V Legacy", root: "D:\\Games\\GTAV", path: "x64/audio/sfx/WEAPONS_PLAYER.rpf", action: "replace" },
+                { game: "FiveM", root: "C:\\FiveM.app", path: "mods/tracers.rpf", action: "add" },
+              ] };
             if (r.action === "preview_package" && mode === "citizen-swap")
               return {
                 token: "citizen-token", citizen_backup: "Citizen · Sauvegarde 1", citizen_only: true,
@@ -162,7 +169,7 @@ async function boot(page, mode = "normal") {
                 token: "bound-preview",
                 changes: [
                   { path: "mods/tracers.rpf", action: "add" },
-                  { path: "mods/weapons.rpf", action: ["add-only", "citizen-drop"].includes(mode) ? "add" : "replace" },
+                  { path: "mods/weapons.rpf", action: ["add-only", "citizen-drop", "ambiguous-png"].includes(mode) ? "add" : "replace" },
                 ],
               };
             if (r.action === "apply_package") {
@@ -927,9 +934,50 @@ test("drop reports a missing Citizen override before applying ReShade", async ({
 test("dropping a replacement Citizen shows the previous pack in My profiles", async ({page}) => {
   await boot(page, "citizen-swap");
   await page.evaluate(() => window.testDrop({payload:{type:"drop", paths:["C:\\mods\\citizen"]}}));
+  await expect(page.locator("#restore-summary")).toContainText("Citizen · Sauvegarde 1");
+  expect(await page.evaluate(() => window.requests.some(r => r.action === "apply_package"))).toBe(false);
+  await page.locator("#confirm-apply").click();
   await expect(page.locator("#status")).toContainText("Citizen · Sauvegarde 1");
   await expect(page.locator("#undo")).toBeVisible();
   expect(await page.evaluate(() => window.requests.find(r=>r.action==="apply_package").token)).toBe("citizen-token");
   await page.locator("#profile-toggle").click();
   await expect(page.getByRole("button", {name:"Citizen · Sauvegarde 1", exact:true})).toBeVisible();
+});
+
+test("home drop creates a separate profile for client mods and applies additions", async ({page}) => {
+  await page.setViewportSize({width:800,height:600});
+  await boot(page, "add-only");
+  await page.waitForTimeout(400);
+  await page.screenshot({path:"artifacts/drop-home.png"});
+  await page.evaluate(() => window.testDrop({payload:{type:"drop", paths:["C:\\mods\\Pack Réaliste.zip"]}}));
+  await expect(page.locator("#undo")).toBeVisible();
+  expect(await page.evaluate(() => window.requests.find(r => r.action === "save_package").name)).toBe("Pack Réaliste (2)");
+  expect(await page.evaluate(() => window.requests.filter(r => r.action === "apply_package"))).toHaveLength(1);
+});
+
+test("mixed drop identifies both games and allows cancellation before replacement", async ({page}) => {
+  await page.setViewportSize({width:800,height:600});
+  await boot(page, "audio-drop");
+  await page.evaluate(() => window.testDrop({payload:{type:"drop", paths:["D:\\mods\\Audio.zip","C:\\mods\\tracers.rpf"]}}));
+  await expect(page.locator("#restore-files")).toContainText("Remplacer · GTA V Legacy · x64/audio/sfx/WEAPONS_PLAYER.rpf");
+  await expect(page.locator("#restore-files")).toContainText("Ajouter · FiveM");
+  await page.waitForTimeout(500);
+  await page.screenshot({path:"artifacts/drop-games.png"});
+  await page.locator("#cancel-apply").click();
+  await expect(page.locator("#apply-profile")).toBeVisible();
+  expect(await page.evaluate(() => window.requests.some(r => r.action === "apply_package"))).toBe(false);
+});
+
+test("an ambiguous image cannot silently install a ReShade layer", async ({page}) => {
+  await boot(page, "ambiguous-png");
+  await page.evaluate(() => window.testDrop({payload:{type:"drop", paths:["D:\\mods\\player.png"]}}));
+  await expect(page.locator("#restore-summary")).toContainText("calque ReShade");
+  expect(await page.evaluate(() => window.requests.some(r => r.action === "apply_package"))).toBe(false);
+});
+
+test("incompatible drop explains the blocked file without saving a partial profile", async ({page}) => {
+  await boot(page, "reshade-error");
+  await page.evaluate(() => window.testDrop({payload:{type:"drop", paths:["D:\\Layer.png","D:\\mods\\tracers.rpf"]}}));
+  await expect(page.locator("#panel-title")).toHaveText("Installation en attente");
+  expect(await page.evaluate(() => window.requests.some(r => ["save_package","apply_package"].includes(r.action)))).toBe(false);
 });
