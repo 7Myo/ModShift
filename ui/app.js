@@ -449,7 +449,7 @@ function view(name, title) {
 }
 function render() {
   $("#active-name").textContent =
-    visibleProfiles().find((p) => p.id === state.selected)?.name ||
+    visibleProfiles().find((p) => p.id === state.applied_profile)?.name ||
     "Mes profils";
   $("#undo").hidden = !state.can_undo || state.pending;
   $("#recover").hidden = !state.pending;
@@ -475,6 +475,7 @@ function render() {
       const button = document.createElement("button");
       button.className = "profile-select";
       button.setAttribute("aria-label", p.name);
+      button.title = "Appliquer " + p.name;
       const symbol = document.createElement("span");
       symbol.className = "folder symbol";
       symbol.setAttribute("aria-hidden", "true");
@@ -489,14 +490,26 @@ function render() {
           ? "Dernier profil appliqué"
           : p.kind === "saved"
             ? "Configuration sauvegardée"
-            : (state.profile_sizes?.[p.id] || 0) + " fichiers · enregistré";
+            : (state.profile_sizes?.[p.id] || 0) + " fichiers · Appliquer";
       text.append(name, hint);
       const arrow = document.createElement("span");
       arrow.className = "row-arrow";
       arrow.textContent = state.applied_profile === p.id ? "✓" : "›";
       button.append(symbol, text, arrow);
-      button.onclick = () => run(() => showProfile(p));
-      return button;
+      button.onclick = () => run(async () => {
+        await showProfile(p);
+        if ($("#apply-profile").dataset.unavailable !== "true") await previewProfile("", true);
+      });
+      const details = document.createElement("button");
+      details.className = "quiet profile-info";
+      details.title = "Détails de " + p.name;
+      details.setAttribute("aria-label", details.title);
+      details.append(appearance.icon("info"));
+      details.onclick = () => run(() => showProfile(p));
+      const row = document.createElement("div");
+      row.className = "profile-choice";
+      row.append(button, details);
+      return row;
     },
     "profiles",
     window.innerHeight < 390 ? 40 : 52,
@@ -752,13 +765,15 @@ $("#profile-form").onsubmit = (e) => {
 };
 $("#edit-profile").onclick = () => run(() => beginFiles([], current));
 $("#apply-profile").onclick = () => run(() => previewProfile());
-async function previewProfile(summary = "") {
+async function previewProfile(summary = "", switching = false) {
   applyKind = current.kind === "package" ? "package" : "configuration";
   const preview = await api("preview_" + applyKind, { id: current.id });
   applyToken = preview.token;
   const changes = preview.changes;
   previousCitizen = preview.citizen_backup || null;
-  if (!summary && changes.every((change) => change.action === "add")) {
+  const safeSwitch = switching && applyKind === "package";
+  if (!summary && changes.every(change =>
+    change.action === "add" || (safeSwitch && change.managed === true))) {
     await commitProfile();
     return;
   }

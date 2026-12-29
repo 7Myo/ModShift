@@ -14,4 +14,5 @@
 <symbol id="appearance" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></symbol>
 <symbol id="motion" viewBox="0 0 24 24"><path d="M3 7h6M2 12h5m-4 5h6"/><circle cx="15" cy="12" r="6"/></symbol>
 <symbol id="cache" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></symbol>
 </svg>

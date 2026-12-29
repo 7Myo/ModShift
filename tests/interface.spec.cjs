@@ -32,6 +32,11 @@ async function boot(page, mode = "normal") {
         { id: "one", game: "five_m", root: "C:\\First\\FiveM.app" },
         { id: "two", game: "five_m", root: "D:\\Second\\FiveM.app" },
       ];
+      if (mode === "switch") {
+        state.profiles.push({id:"night", kind:"package", name:"Nuit", folder:"C:\\FiveM.app"});
+        state.applied_profile = "night";
+        state.profile_sizes.night = 3;
+      }
       if (mode === "empty") state.profiles = [state.profiles[0]];
       if (mode === "xss")
         state.profiles[1].name = '<img src=x onerror="window.injected=true">';
@@ -151,6 +156,11 @@ async function boot(page, mode = "normal") {
               state.profile_sizes[id] = 2;
               return { id, state };
             }
+            if (r.action === "preview_package" && mode === "switch")
+              return { token: "switch", changes: [
+                {path:"citizen/common/data/visualsettings.dat", action:"replace", managed:true},
+                {path:"mods/old.rpf", action:"remove", managed:true},
+              ] };
             if (r.action === "preview_package" && mode === "audio-drop")
               return { token: "audio", changes: [
                 { game: "GTA V Legacy", root: "D:\\Games\\GTAV", path: "x64/audio/sfx/WEAPONS_PLAYER.rpf", action: "replace" },
@@ -268,7 +278,7 @@ test("base profiles are hidden and real profiles have three clear actions", asyn
     page.getByRole("button", { name: "GTA V Legacy · Vanilla", exact: true }),
   ).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Pack Réaliste", exact: true })
+    .getByRole("button", { name: "Détails de Pack Réaliste", exact: true })
     .click();
   for (const name of ["Appliquer", "Modifier", "Supprimer"])
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
@@ -326,7 +336,7 @@ test("editing changes stored files without applying", async ({ page }) => {
   await boot(page);
   await page.locator("#profile-toggle").click();
   await page
-    .getByRole("button", { name: "Pack Réaliste", exact: true })
+    .getByRole("button", { name: "Détails de Pack Réaliste", exact: true })
     .click();
   await page.locator("#edit-profile").click();
   await expect(page.locator("#source-count")).toHaveText("2 fichiers");
@@ -347,7 +357,7 @@ test("deletion explains preservation and requires confirmation", async ({
   await boot(page);
   await page.locator("#profile-toggle").click();
   await page
-    .getByRole("button", { name: "Pack Réaliste", exact: true })
+    .getByRole("button", { name: "Détails de Pack Réaliste", exact: true })
     .click();
   await page.locator("#delete-profile").click();
   await expect(page.locator("#delete-confirm")).toContainText("conservés");
@@ -375,7 +385,7 @@ test("inventory shows paths without predicted effects", async ({ page }) => {
   await boot(page);
   await page.locator("#profile-toggle").click();
   await page
-    .getByRole("button", { name: "Pack Réaliste", exact: true })
+    .getByRole("button", { name: "Détails de Pack Réaliste", exact: true })
     .click();
   await page.locator(".file-row").first().click();
   while (
@@ -428,7 +438,7 @@ test("two panels morph simultaneously and remain usable at minimum size", async 
   expect(top.height).toBeGreaterThan(before.height + 10);
   expect(Math.abs(bottom.y - top.y - top.height - 12)).toBeLessThan(2);
   await page
-    .getByRole("button", { name: "Pack Réaliste", exact: true })
+    .getByRole("button", { name: "Détails de Pack Réaliste", exact: true })
     .click();
   await page.setViewportSize({ width: 390, height: 350 });
   await expect(page.locator("#apply-profile")).toBeInViewport();
@@ -746,7 +756,6 @@ test("adding new files applies in one click and keeps undo", async ({ page }) =>
   await boot(page, "add-only");
   await page.locator("#profile-toggle").click();
   await page.getByRole("button", { name: "Pack Réaliste", exact: true }).click();
-  await page.locator("#apply-profile").click();
   await expect(page.locator("#status")).toHaveText("Profil appliqué");
   await expect(page.locator("#undo")).toBeVisible();
   expect(await page.evaluate(() => window.requests.filter(r => r.action === "apply_package").length)).toBe(1);
@@ -980,4 +989,25 @@ test("incompatible drop explains the blocked file without saving a partial profi
   await page.evaluate(() => window.testDrop({payload:{type:"drop", paths:["D:\\Layer.png","D:\\mods\\tracers.rpf"]}}));
   await expect(page.locator("#panel-title")).toHaveText("Installation en attente");
   expect(await page.evaluate(() => window.requests.some(r => ["save_package","apply_package"].includes(r.action)))).toBe(false);
+});
+
+test("clicking a profile switches managed files without another confirmation", async ({page}) => {
+  await page.setViewportSize({width:800,height:600});
+  await boot(page, "switch");
+  await expect(page.locator("#active-name")).toHaveText("Nuit");
+  await page.locator("#profile-toggle").click();
+  await page.waitForTimeout(500);
+  await page.screenshot({path:"artifacts/switch.png"});
+  await page.getByRole("button", {name:"Pack Réaliste", exact:true}).click();
+  await expect(page.locator("#active-name")).toHaveText("Pack Réaliste");
+  await expect(page.locator("#undo")).toBeVisible();
+  expect(await page.evaluate(() => window.requests.filter(r => r.action === "apply_package"))).toEqual([{action:"apply_package",token:"switch"}]);
+});
+
+test("profile shortcut still previews an unmanaged replacement", async ({page}) => {
+  await boot(page);
+  await page.locator("#profile-toggle").click();
+  await page.getByRole("button", {name:"Pack Réaliste", exact:true}).click();
+  await expect(page.locator("#confirm-apply")).toBeVisible();
+  expect(await page.evaluate(() => window.requests.some(r => r.action === "apply_package"))).toBe(false);
 });
