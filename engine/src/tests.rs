@@ -2025,6 +2025,7 @@ fn citizen_swap_snapshots_unmanaged_pack_and_allows_round_trips() -> Result<()> 
     let plan = f.engine.preview_package(&id)?;
     assert_eq!(plan["citizen_only"], true);
     assert_eq!(plan["changes"][0]["action"], "remove");
+    assert_eq!(plan["changes"][0]["managed"], false);
     assert_eq!(plan["changes"].as_array().unwrap().len(), 3);
     assert_eq!(f.engine.state.profiles.len(), 1);
     assert!(data.join("timecycle/old.xml").exists());
@@ -2043,7 +2044,13 @@ fn citizen_swap_snapshots_unmanaged_pack_and_allows_round_trips() -> Result<()> 
     assert!(data.join("clouds.xml").exists());
     drop(f.engine);
     f.engine = Engine::open(&f.data)?;
-    apply_client_package(&mut f, &backup)?;
+    let switch = f.engine.preview_package(&backup)?;
+    assert!(switch["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|change| change["action"] == "add" || change["managed"] == true));
+    f.engine.apply_package(switch["token"].as_str().unwrap())?;
     assert_eq!(fs::read(data.join("timecycle/old.xml"))?, b"old sky");
     assert_eq!(fs::read(data.join("visualsettings.dat"))?, b"old light");
     assert!(!data.join("clouds.xml").exists());

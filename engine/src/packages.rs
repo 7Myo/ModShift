@@ -326,7 +326,8 @@ impl Engine {
             };
             changes.push(json!({
                 "game": game, "root": installation.root,
-                "path": step.destination.relative, "action": action
+                "path": step.destination.relative, "action": action,
+                "managed": self.state.managed.contains_key(&step.destination.key())
             }));
         }
         self.package_plan = Some(PackagePlan {
