@@ -164,7 +164,24 @@ fn select_graphics(files: &mut Vec<Candidate>, warnings: &mut Vec<String>) -> Re
             );
         }
     }
-    // ReShade can be in plugins/, a ZIP wrapper, or beside citizen/.
+    let (mut standalone, rest): (Vec<_>, Vec<_>) =
+        std::mem::take(files).into_iter().partition(|f| {
+            let path = f.name.to_ascii_lowercase();
+            if path
+                .split('/')
+                .any(|part| matches!(part, "citizen" | "reshade-shaders"))
+            {
+                return false;
+            }
+            let name = path.rsplit('/').next().unwrap();
+            f.rule.kind == "Archive RPF"
+                || f.rule.game == Some(crate::Game::FiveM)
+                || matches!(
+                    name,
+                    "bloodfx.dat" | "visualsettings.dat" | "hud.gfx" | "hud_reticle.gfx"
+                )
+        });
+    *files = rest;
     let configs: Vec<_> = files
         .iter()
         .filter_map(|f| {
@@ -209,6 +226,8 @@ fn select_graphics(files: &mut Vec<Candidate>, warnings: &mut Vec<String>) -> Re
         files.retain(|f| f.rule.kind == "Pack ReShade");
         files.append(&mut graphics);
     }
+    files.append(&mut standalone);
+    files.sort_by_key(|file| file.id);
     Ok(())
 }
 

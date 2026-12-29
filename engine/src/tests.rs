@@ -2162,7 +2162,9 @@ fn mixed_drop_survives_restart_and_undo_restores_both_games() -> Result<()> {
         format!("[Game]\nIVPath={}\n", f.legacy.display()),
     )?;
     let src = f.temp.path().join("Téléchargements");
-    fs::create_dir_all(&src)?;
+    fs::create_dir_all(src.join("citizen/common/data"))?;
+    let visual = "citizen/common/data/visualsettings.dat";
+    fs::write(src.join(visual), b"graphics")?;
     fs::write(src.join("WEAPONS_PLAYER.rpf"), &replacement)?;
     fs::write(src.join("bloodfx.dat"), b"new effects")?;
     write_fivem(
@@ -2178,7 +2180,7 @@ fn mixed_drop_survives_restart_and_undo_restores_both_games() -> Result<()> {
     fs::remove_dir_all(src)?;
     let preview = f.engine.preview_package(&id)?;
     let changes = preview["changes"].as_array().unwrap();
-    assert_eq!(changes.len(), 3);
+    assert_eq!(changes.len(), 4);
     assert!(changes
         .iter()
         .any(|c| c["game"] == "GTA V Legacy" && c["path"] == audio && c["action"] == "replace"));
@@ -2187,18 +2189,20 @@ fn mixed_drop_survives_restart_and_undo_restores_both_games() -> Result<()> {
             .iter()
             .filter(|c| c["game"] == "FiveM" && c["action"] == "add")
             .count(),
-        2
+        3
     );
     assert_eq!(fs::read(f.legacy.join(audio))?, originals);
     assert!(!f.fivem.join(fx).exists());
     f.engine.apply_package(preview["token"].as_str().unwrap())?;
     assert_eq!(fs::read(f.legacy.join(audio))?, replacement);
     assert_eq!(fs::read(f.enhanced.join(audio))?, originals);
+    assert_eq!(fs::read(f.fivem.join(visual))?, b"graphics");
     assert_eq!(fs::read(f.fivem.join(fx))?, b"new effects");
     assert!(f.fivem.join("mods/tracers.rpf").is_file());
     drop(f.engine);
     let mut engine = Engine::open(&f.data)?;
     engine.undo_direct()?;
+    assert!(!f.fivem.join(visual).exists());
     assert_eq!(fs::read(f.legacy.join(audio))?, originals);
     assert_eq!(fs::read(f.enhanced.join(audio))?, originals);
     assert!(!f.fivem.join(fx).exists());
