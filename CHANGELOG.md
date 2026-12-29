@@ -1,5 +1,11 @@
 # Historique
 
+## 1.6.0 — Installation par dépôt et changement de profil
+- Création automatique du profil depuis l’accueil et bascule en un clic entre les fichiers gérés.
+- Accès séparé aux détails et indication du dernier profil appliqué dans la capsule.
+- Aperçu du jeu et du dossier avant remplacement d’un original.
+- Conservation des archives audio et des effets dans les packs mixtes Citizen et GTA V.
+
 ## 1.5.0 — Nettoyage des caches FiveM
 - Option dédiée dans les paramètres, avec taille des caches et confirmation.
 - Avertissement sur le retéléchargement des ressources et les ralentissements possibles.

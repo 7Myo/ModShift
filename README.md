@@ -1,30 +1,41 @@
-# ModShift 1.5.0
+# ModShift 1.6.0
 
-Une fenêtre de 800 × 600 au lancement, centrée et redimensionnable. Deux panneaux. Créez des packs de fichiers, puis appliquez-les à votre jeu.
+Déposez vos mods sur l’accueil. ModShift crée un profil et place les fichiers compatibles dans FiveM et GTA V. Cliquez sur un autre profil pour changer de pack.
 
-**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.5.0/ModShift_1.5.0_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.5.0) · [GitHub de 7Myo](https://github.com/7Myo)
+**[Télécharger pour Windows x64](https://github.com/7Myo/ModShift/releases/download/v1.6.0/ModShift_1.6.0_x64-setup.exe)** · [Release](https://github.com/7Myo/ModShift/releases/tag/v1.6.0) · [GitHub de 7Myo](https://github.com/7Myo)
 
-![Fenêtre 800 × 600](docs/screenshots/v1.4.3/no-scroll-files-800.png)
+![Fenêtre 800 × 600](docs/screenshots/v1.6.0/drop-home.png)
 
-[Galerie de captures actualisées](docs/screenshots/v1.5.0/README.md).
+[Galerie de captures actualisées](docs/screenshots/v1.6.0/README.md).
 
-## Déposer un pack FiveM
+## Installer un pack et en changer
 
-Fermez FiveM. Déposez le dossier `citizen` ou un ZIP graphique sur l’accueil. ModShift crée le profil automatiquement et applique les ajouts compatibles. Lors du dépôt d’un pack Citizen seul, ModShift sauvegarde les fichiers graphiques reconnus dans **Mes profils** avant de remplacer le pack. Un profil de contenu identique est réutilisé. Sinon, le nouveau profil de sauvegarde s’appelle **Citizen · Sauvegarde 1**, puis 2, etc. Les anciens fichiers graphiques absents du nouveau pack sont retirés en premier. Les chemins communs sont remplacés de façon atomique. Pour restaurer le pack précédent, choisissez son profil puis **Appliquer**.
+1. Fermez FiveM et GTA V. Déposez **ensemble** tous les fichiers, dossiers ou ZIP qui composent votre premier pack sur l’accueil.
+2. ModShift détecte les destinations et crée un profil. Les ajouts sont installés directement. Avant de remplacer un original, vérifiez le jeu et le chemin, puis cliquez sur **Confirmer et appliquer**. **Retour** conserve le profil sans appliquer les changements.
+3. Déposez votre deuxième pack. Ouvrez la capsule du haut et cliquez sur le nom du profil voulu pour basculer. Les fichiers déjà gérés et inchangés passent d’un profil à l’autre sans nouvelle confirmation. Une modification externe bloque la bascule.
+4. Cliquez sur **ⓘ** pour consulter les chemins, modifier ou supprimer un profil. Pour compléter un pack existant, choisissez **Modifier**. Un autre dépôt sur l’accueil crée un profil distinct.
+
+Un pack audio peut remplacer une archive complète dans le dossier du jeu, par exemple `GTA V/x64/audio/sfx/WEAPONS_PLAYER.rpf`. Les fichiers graphiques Citizen vont dans FiveM. Si une destination reste inconnue, ModShift affiche la raison. Les exclusions signalées demandent une vérification.
+
+![Aperçu FiveM et GTA V](docs/screenshots/v1.6.0/mix-confirm.png)
+
+## Packs graphiques
+
+Lors du dépôt d’un pack Citizen seul, ModShift sauvegarde les fichiers graphiques reconnus dans **Mes profils** avant de remplacer le pack. Un profil de contenu identique est réutilisé. Sinon, le nouveau profil de sauvegarde s’appelle **Citizen · Sauvegarde 1**, puis 2, etc. Les anciens fichiers graphiques absents du nouveau pack sont retirés en premier. Les chemins communs sont remplacés de façon atomique. Pour restaurer le pack précédent, choisissez son profil puis **Appliquer**.
 
 Le dépôt d’un Citizen seul conserve les mods RPF et ReShade installés séparément. Les fichiers graphiques externes reconnus incluent notamment la météo, le timecycle, les effets, les paramètres visuels et les shaders SPS. Les composants internes de FiveM et les fichiers externes non reconnus restent en place. Un fichier isolé ne déclenche pas cet inventaire. Vérifiez l’aperçu en cas de pack mixte ou d’avertissement. **Parcourir** conserve le parcours manuel. **Revenir en arrière** restaure la dernière opération.
 
 Les données graphiques reconnues de Citizen (météo, timecycle, effets, fichiers SPS du dossier de shaders) sont traitées avec les effets ReShade compatibles. Les composants internes de FiveM et les modules natifs sont exclus. ModShift retire QuantV et les effets portant le nom des modules `.addon` détectés de la liste des techniques actives, dans la copie du préréglage. Si l’archive contient seulement les fichiers standard de Citizen et des effets ReShade, l’ancien rendu Citizen reste en place. Les fichiers externes absents du pack ne sont pas effacés.
 
-## Créer un profil
+## Créer un profil manuellement
 
-1. Cliquez sur **Fichiers**, **Dossiers** ou **Nouveau profil**. Vous pouvez aussi déposer vos fichiers.
+1. Cliquez sur **Parcourir** ou **Nouveau profil**.
 2. Ajoutez vos fichiers depuis plusieurs emplacements. Répétez les sélections ou les dépôts ; retirez une source avec × si nécessaire.
 3. Cliquez sur **Continuer**. Les destinations reconnues passent directement au nom. Une sélection reste nécessaire si plusieurs installations conviennent ou si le jeu manque. Si plusieurs jeux sont présents, choisissez celui auquel le pack est destiné.
 4. Donnez un nom au profil, puis cliquez sur **Créer le profil**.
 5. Cliquez sur **Appliquer**, consultez les changements, puis confirmez.
 
-Créer ou modifier un profil **ne modifie pas les fichiers du jeu**. Les sources sont sauvegardées localement : vous pouvez les déplacer après la création. **Modifier** permet de retirer ou ajouter des fichiers et de changer le nom avant d’enregistrer. **Supprimer** enlève le profil sans effacer les fichiers installés ni les sauvegardes de restauration.
+Dans ce parcours manuel, enregistrer un profil **ne modifie pas les fichiers du jeu**. Les sources sont sauvegardées localement : vous pouvez les déplacer après la création. **Modifier** permet de retirer ou ajouter des fichiers et de changer le nom avant d’enregistrer. **Supprimer** enlève le profil sans effacer les fichiers installés ni les sauvegardes de restauration.
 
 Aucun dossier de mods n’est demandé pour créer un profil. Le jeu est détecté séparément ; **Localiser le jeu** permet de fournir son installation si elle est introuvable. Ce n’est pas le dossier de vos fichiers sources. Le bouton reste disponible même si un autre jeu est déjà détecté ; l’installation que vous localisez est sélectionnée lorsqu’elle est compatible avec les fichiers.
 
@@ -115,7 +126,7 @@ La reconnaissance combine l’arborescence du pack, les formats analysés, les f
 
 Le nom, les indices de transparence et le décodage du PNG contribuent à reconnaître un calque. Les chemins ReShade relatifs ou absolus restent bornés à l’installation ; les destinations externes ne sont pas écrasées. Les conflits et les installations ambiguës bloquent l’application plutôt que de choisir au hasard. Fermez le jeu avant d’appliquer.
 
-**ReShade automatique pour FiveM Legacy** : un PNG Layer/crosshair reconnu prépare ReShade 4.9.1 x64 et un shader Layer autonome si le client n’a aucun composant graphique existant. Cliquez sur **Appliquer** : copie locale silencieuse, sans assistant, téléchargement ni exécution d’un installateur. Le runtime provient de l’archive officielle, avec empreinte SHA-256 fixe et licence conservée. L’ensemble utilise les transactions, sauvegardes et annulations du profil. Le jeu doit être fermé. Une DLL/configuration inconnue, un shader incompatible ou une modification externe bloque l’opération. Avec un ReShade configuré existant, ses chemins et son preset sont conservés ; Layer est ajouté s’il manque.
+**ReShade automatique pour FiveM Legacy** : un PNG Layer/crosshair reconnu prépare ReShade 4.9.1 x64 et un shader Layer autonome si le client n’a aucun composant graphique existant. La copie locale se fait à l’application du profil, sans assistant, téléchargement ni exécution d’un installateur. Le runtime provient de l’archive officielle, avec empreinte SHA-256 fixe et licence conservée. L’ensemble utilise les transactions, sauvegardes et annulations du profil. Le jeu doit être fermé. Une DLL/configuration inconnue, un shader incompatible ou une modification externe bloque l’opération. Avec un ReShade configuré existant, ses chemins et son preset sont conservés ; Layer est ajouté s’il manque.
 
 Cette automatisation vise FiveM Legacy. Elle ne modifie aucun acquittement de compatibilité FiveM et refuse le mode GPU NUI en processus lorsqu’il est déclaré dans CitizenFX.ini. Des réglages externes et restrictions du client peuvent encore empêcher le chargement : la copie validée ne constitue pas un essai du rendu en jeu. Aucun essai interactif Windows/GTA/FiveM n’a été réalisé dans ce cloud. Les ressources internes de RPF nécessitent toujours un conteneur préparé ; OpenIV n’est pas automatisé.
 

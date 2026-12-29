@@ -81,3 +81,10 @@ Le raffinement final 1.4.3 vérifie le remplissage intégral des cartes et le la
 ## 1.5.0
 
 70 tests moteur locaux et 37 tests d’interface passent. Les nouveaux scénarios vérifient les trois caches autorisés, les données préservées, les modifications après aperçu, les jetons invalides, les liens sous Unix, les dossiers gérés par un profil, la relocalisation du client et un autre jeu indisponible. Windows ajoute un scénario de cache verrouillé. La confirmation et la sélection du client tiennent sans défilement à 390 × 350. Compilation croisée Windows vérifiée. Le retour en jeu et le temps de reconstruction des ressources restent à vérifier sur un client FiveM réel.
+
+## 1.6.0 — Profils et dépôts mixtes
+
+- 77 tests du moteur sous Linux et 48 tests de l’interface sous Chromium. La suite Playwright simule les réponses de l’application.
+- Test complémentaire de l’interface reliée au moteur sur disque avec deux profils graphiques, puis deux profils mixtes, en dossier et en ZIP. [Captures et protocole](docs/screenshots/v1.6.0/README.md).
+- Le test Rust `mixed_drop_survives_restart_and_undo_restores_both_games` vérifie un même dossier contenant Citizen, BloodFX, un RPF client et une archive audio. Il supprime les sources après enregistrement, contrôle les deux installations et l’édition Enhanced témoin, rouvre le moteur et annule.
+- Avant diffusion de packs réels, contrôler le rendu graphique et audio en jeu sur Windows avec des archives préparées pour la version du client.
