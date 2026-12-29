@@ -2312,3 +2312,26 @@ fn mixed_profiles_toggle_together_without_duplicate_backups() -> Result<()> {
     assert_eq!(f.engine.state.profiles.len(), 4);
     Ok(())
 }
+
+#[test]
+fn mixed_undo_after_restart_restores_the_previous_profile() -> Result<()> {
+    let mut f = mixed_installation()?;
+    let day = import_mixed_zip(&mut f, "Jour")?;
+    apply_client_package(&mut f, &day)?;
+    let night = import_mixed_zip(&mut f, "Nuit")?;
+    apply_client_package(&mut f, &night)?;
+    drop(f.engine);
+    let mut engine = Engine::open(&f.data)?;
+    assert_eq!(engine.snapshot().applied_profile.as_ref(), Some(&night));
+    engine.undo_direct()?;
+    assert_eq!(engine.snapshot().applied_profile.as_ref(), Some(&day));
+    assert_eq!(
+        fs::read(f.legacy.join("x64/audio/sfx/WEAPONS_PLAYER.rpf"))?,
+        synthetic_rpf("Jour")
+    );
+    assert_eq!(
+        fs::read(f.fivem.join("citizen/common/data/visualsettings.dat"))?,
+        b"Jour"
+    );
+    Ok(())
+}
